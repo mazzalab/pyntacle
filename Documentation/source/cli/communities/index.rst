@@ -99,7 +99,7 @@ Options
      - int
      - \ 
      - \ 
-     - fastgreedy, leading-eigenvector, random-walk: number of communities (default: the split with the highest modularity)
+     - fastgreedy, random-walk: number of communities; leading-eigenvector: the most it may return. Between the number of components and the number of nodes (default: chosen by modularity)
    * - ``-n``, ``--minNodes``
      - No
      - int

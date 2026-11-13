@@ -16,6 +16,31 @@ def _strength(grafo):
 	return grafo.es["weight"]
 
 
+def undirected_copy(grafo):
+	"""Undirected copy of the network with one edge per pair of nodes.
+
+	Communities are searched without edge directions. Dropping the direction
+	of reciprocal edges (A->B and B->A) leaves two parallel A-B edges, which
+	fastgreedy refuses. The pair becomes one edge whose strength is the sum of
+	the two, the symmetrised adjacency A + A^T. The other algorithms accepted
+	the parallel edges, but walktrap does not read two parallel edges as one of
+	summed strength: below the cut of highest modularity its dendrogram can
+	differ from the one it built before. A network without parallel edges is
+	copied as it is.
+
+	The length of a joined edge (es["weight"]) is 1/strength whatever the
+	distance transform (-dt): one-minus and neglog would give a negative
+	length to a summed strength above 1. The algorithms read the strengths
+	only, so the lengths do not change any community.
+	"""
+	und = plain_copy(grafo, directed=False)
+	if und.has_multiple():
+		und.es["affinity"] = list(_strength(und))
+		und.simplify(multiple=True, loops=False, combine_edges={"affinity": "sum", None: "ignore"})
+		und.es["weight"] = [1.0 / a for a in und.es["affinity"]]
+	return und
+
+
 def fastgreedy(grafo, n=None):
 	modules = grafo.community_fastgreedy(weights=_strength(grafo))
 	modules = modules.as_clustering(n=n)
@@ -105,7 +130,7 @@ def communities(grafo, algorithm, n, giant, steps=4, communitySize=3):
 		TypeError: If algorithm is not a recognized option.
 	"""
 
-	subgraph = get_connected_subgraph(plain_copy(grafo, directed=False), giant)
+	subgraph = get_connected_subgraph(undirected_copy(grafo), giant)
 
 	if algorithm in ("infomap", "percolation"):
 		if n:
@@ -115,6 +140,13 @@ def communities(grafo, algorithm, n, giant, steps=4, communitySize=3):
 		n = int(n)
 		if n > subgraph.vcount():
 			raise ValueError(f"-nc must be at most the number of nodes ({subgraph.vcount()})")
+		# no algorithm joins two components into one community: the dendrogram
+		# of fastgreedy and random-walk has no merge for it, and
+		# leading-eigenvector returned one community per component anyway
+		parts = len(subgraph.components())
+		if n < parts:
+			raise ValueError(f"-nc must be at least the number of components ({parts}); "
+			                 "-g keeps only the largest component")
 	elif algorithm == "leading-eigenvector":
 		print("No -nc given: communities are split while modularity increases")
 	else:
