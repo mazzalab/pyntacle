@@ -114,6 +114,7 @@ setup(
     license="GPL-3.0-only",
     python_requires=">=3.10",
     packages=find_packages(include=["pyntacle", "pyntacle.*"]),
+    package_data={"pyntacle": ["assets/*.png"]},
     ext_modules=extensions,
     cmdclass={"build_ext": BuildExt},
     install_requires=[

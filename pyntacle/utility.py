@@ -560,3 +560,15 @@ def finite_max(sps, chunk=512):
         if block.size:
             best = max(best, float(block.max()))
     return best
+
+
+def report_logo():
+    """Logo and name for the top bar of the HTML reports. The PNG ships with the
+    package and is embedded in base64, so a report is one file that shows the
+    logo offline."""
+    import base64
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "pyntacle_logo.png")
+    with open(path, "rb") as fh:
+        data = base64.b64encode(fh.read()).decode("ascii")
+    return f'<img src="data:image/png;base64,{data}" alt="Pyntacle logo"><span class="brand">Pyntacle</span>'
