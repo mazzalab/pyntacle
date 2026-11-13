@@ -120,6 +120,25 @@ def test_affinities_fall_back_to_ones_when_unweighted(zachary):
     assert set(zachary.affinities()) == {1.0}
 
 
+def test_communities_join_reciprocal_edges_into_one_tie_of_summed_strength():
+    from pyntacle.communities import undirected_copy
+    g = ig.Graph([(0, 1), (1, 0), (1, 2)], directed=True)
+    g.vs["name"] = list("ABC")
+    g.es["weight"] = [1 / 0.3, 1 / 0.5, 1 / 0.2]
+    g.es["affinity"] = [0.3, 0.5, 0.2]
+    und = undirected_copy(g)
+    assert not und.is_directed() and und.ecount() == 2
+    strength = {tuple(sorted(und.vs[e.tuple]["name"])): a for e, a in zip(und.es, und.es["affinity"])}
+    assert strength == pytest.approx({("A", "B"): 0.8, ("B", "C"): 0.2})
+
+
+def test_communities_leave_a_network_without_parallel_edges_as_it_is(zachary):
+    from pyntacle.communities import undirected_copy
+    und = undirected_copy(zachary)
+    assert und.get_edgelist() == zachary.get_edgelist()
+    assert und.es["weight"] == zachary.es["weight"]
+
+
 # ---------- CLI ---------------------------------------------------------------
 
 def run_cli(*args):

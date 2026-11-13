@@ -1,8 +1,9 @@
 """Slow: rebuild the CRC case-study networks from the raw files.
 
-Runs only with PYNTACLE_SLOW=1 and the article_pynta data present:
+Runs only with PYNTACLE_SLOW=1 and PYNTACLE_ARTICLE_DIR pointing to the
+article_pynta data:
 
-    PYNTACLE_SLOW=1 pytest tests/omics/test_reproduce_paper.py -v
+    PYNTACLE_SLOW=1 PYNTACLE_ARTICLE_DIR=/path/to/article_pynta pytest tests/omics/test_reproduce_paper.py -v
 """
 import os
 import subprocess
@@ -15,11 +16,11 @@ import pytest
 pytest.importorskip("sklearn")
 pytest.importorskip("statsmodels")
 
-ART = os.environ.get("PYNTACLE_ARTICLE_DIR", "/home/manu/work/article_pynta")
+ART = os.environ.get("PYNTACLE_ARTICLE_DIR", "")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 MAIN = os.path.join(ROOT, "pyntacle", "main.py")
 pytestmark = pytest.mark.skipif(not (os.environ.get("PYNTACLE_SLOW") and os.path.isdir(ART)),
-                                reason="slow reproduction test: set PYNTACLE_SLOW=1")
+                                reason="slow reproduction test: set PYNTACLE_SLOW=1 and PYNTACLE_ARTICLE_DIR")
 
 
 # export_v2 was built with scikit-learn 1.8, whose graphical_lasso solver

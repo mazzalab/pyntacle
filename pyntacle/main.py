@@ -639,7 +639,7 @@ def main(args):
 			members = [sorted({n for v in m.vs for n in v["label"]}) for m in modules]
 		else:
 			members = [m.vs["name"] for m in modules]
-		base = plain_copy(g, directed=False)
+		base = undirected_copy(g)
 		node_graphs = [base.induced_subgraph(names) for names in members]
 		filtered_mod = communities_filtering(node_graphs, args.minNodes, args.maxNodes, args.minComponents, args.maxComponents)
 		kept = [i for i, m in enumerate(node_graphs) if any(m is f for f in filtered_mod)]

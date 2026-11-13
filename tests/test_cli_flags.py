@@ -66,6 +66,10 @@ def test_a_bad_flag_value_is_refused_by_the_parser(net, tmp_path, argv, message)
     (["keyplayer", "kp-finder", "-k", "12"], "ERROR: -k is at most 10 here: the set must leave at least 2 of the 12 nodes outside it"),
     (["communities", "fastgreedy", "-nc", "50"], "ERROR: -nc must be at most the number of nodes (12)"),
     (["communities", "fastgreedy", "-n", "50"], "ERROR: no community passes the size filters"),
+    # igraph cannot cut a dendrogram into fewer parts than the network has components
+    (["communities", "fastgreedy", "-nc", "1"], "ERROR: -nc must be at least the number of components (2)"),
+    (["communities", "random-walk", "-nc", "1"], "ERROR: -nc must be at least the number of components (2)"),
+    (["communities", "leading-eigenvector", "-nc", "1"], "ERROR: -nc must be at least the number of components (2)"),
     (["percolation", "-n", "Q"], "ERROR: Seed node 'Q' not found"),
     (["local", "-c", "red"], "ERROR: -c names nodes not in the network: red"),
 ])
@@ -117,6 +121,16 @@ def test_community_filters_apply_to_the_report(tmp_path):
     table = pd.read_csv(io.StringIO(text[text.index("Node\tCommunity"):]), sep="\t")
     assert "P" not in set(table["Node"]) and len(table) == 12
     assert sorted(table["Community"].unique()) == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("algorithm", ["fastgreedy", "infomap", "leading-eigenvector", "random-walk", "percolation"])
+def test_communities_run_on_a_directed_network_with_reciprocal_edges(tmp_path, algorithm):
+    # dropping the direction left A-B twice and fastgreedy stopped with an igraph traceback
+    path = tmp_path / "net.tsv"
+    path.write_text("N1\tN2\nA\tB\nB\tA\nB\tC\nC\tA\nC\tD\nD\tE\nE\tF\nF\tD\n")
+    proc = run("communities", algorithm, "-t", "edgelist", "-i", str(path), "-d", "--no-plot", "-o", str(tmp_path))
+    assert proc.returncode == 0, proc.stderr
+    assert "Traceback" not in proc.stderr
 
 
 def test_convert_writes_into_folders_named_in_the_output_name(net, tmp_path):
