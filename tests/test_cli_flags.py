@@ -482,3 +482,25 @@ def test_global_clustering_without_triples_is_zero(tmp_path):
     assert proc.returncode == 0, proc.stderr
     scores = report_table(report_path(proc)).set_index("Measure")["Score"]
     assert scores["Average clustering coefficient"] == 0.0 and scores["Global clustering coefficient"] == 0.0
+
+
+FIGURE_8 = os.path.join(PKG_DIR, "..", "examples", "figure_8.egl")
+
+
+@pytest.mark.parametrize("argv", [
+    ["local"],
+    ["keyplayer", "kp-finder", "-k", "2", "-oper", "all", "-a", "greedy", "--seed", "1"],
+    ["groupcentrality", "gc-finder", "-k", "3", "-oper", "betweenness", "-a", "greedy", "--seed", "1"],
+    ["percolation", "-n", "HS", "--seed", "1"],
+])
+def test_html_reports_embed_the_logo(tmp_path, argv):
+    # the logo was an image on a dead website (camo proxy, 403): it must ship with the package
+    proc = run(*argv, "-t", "edgelist", "-i", FIGURE_8, "-o", str(tmp_path))
+    assert proc.returncode == 0, proc.stderr
+    pages = [f for f in os.listdir(tmp_path) if f.endswith(".html")]
+    assert len(pages) == 1, pages
+    text = (tmp_path / pages[0]).read_text()
+    assert 'alt="Pyntacle logo"' in text
+    assert '<img src="data:image/png;base64,' in text
+    assert "camo.githubusercontent" not in text
+    assert '<img src="http' not in text

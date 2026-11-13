@@ -1,3 +1,4 @@
+from pyntacle.utility import report_logo
 """Percolation (SIR-like spreading with edge thresholds) and its HTML report."""
 from igraph import Graph
 import numpy as np
@@ -1202,7 +1203,8 @@ def save_percolation_html(
 *{box-sizing:border-box;}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);}
 .topbar{display:flex;align-items:center;gap:.75rem;padding:.75rem 1.25rem;background:var(--surface);border-bottom:1px solid var(--border);box-shadow:var(--shadow);}
-.topbar img{height:36px;}
+.topbar img{height:48px;}
+.topbar .brand{font-size:1.15rem;font-weight:700;color:var(--text);padding-right:.75rem;border-right:1px solid var(--border);}
 .topbar h1{font-size:1.05rem;margin:0;font-weight:600;color:var(--accent);}
 .app-shell{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:1rem;padding:1rem;align-items:start;}
 @media (max-width:900px){.app-shell{grid-template-columns:minmax(0,1fr);}}
@@ -1259,7 +1261,7 @@ table.kv tr:last-child td{border-bottom:none;}
 </head>
 <body>
 <div class="topbar">
-    <img src="https://camo.githubusercontent.com/21117091dc0315536e4ad1ccf7548c87c4626bc3563c1c96e3b40430114a3ae5/687474703a2f2f70796e7461636c652e6373732d6d656e64656c2e69742f696d616765732f7469746c655f6a6f696e65642e706e67">
+    {report_logo()}
     <h1>Percolation Report &mdash; {esc(name)}</h1>
 </div>
 <div class="app-shell">
