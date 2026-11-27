@@ -28,18 +28,21 @@ def _attr(v):
     return str(v)
 
 
-def write_network(edges, nodes, outdir, prefix, group):
+def write_network(edges, nodes, outdir, prefix, group, weight="r", edge_attrs=()):
+    """`weight` is the edges column written as Weight (and as the GraphML
+    attributes assoc_weight and abs_<weight>); `edge_attrs` are further
+    numeric columns copied to the GraphML edges."""
     os.makedirs(outdir, exist_ok=True)
     stem = os.path.join(outdir, "{}_{}".format(prefix, safe_name(group)))
     e = edges.copy()
     e["source"], e["target"] = e["source"].astype(str), e["target"].astype(str)
-    e["abs_r"] = e["r"].astype(float).abs()
+    e["abs_" + weight] = e[weight].astype(float).abs()
     e = e.sort_values(["source", "target"]).reset_index(drop=True)
 
     # significant digits, not decimals: a small r must never be written as 0,
     # which Pyntacle cannot tell from a missing edge
-    e[["source", "target", "r"]].rename(
-        columns={"source": "N1", "target": "N2", "r": "Weight"}).to_csv(
+    e[["source", "target", weight]].rename(
+        columns={"source": "N1", "target": "N2", weight: "Weight"}).to_csv(
         stem + ".tsv", sep="\t", index=False, float_format="%.8g")
 
     names = sorted(set(e["source"]) | set(e["target"]))
@@ -48,12 +51,14 @@ def write_network(edges, nodes, outdir, prefix, group):
     g.vs["name"] = names
     for col in nodes.columns:
         g.vs[col] = [_attr(v) for v in nodes[col].reindex(names)]
-    g.es["assoc_weight"] = e["r"].astype(float).tolist()
-    g.es["abs_r"] = e["abs_r"].tolist()
+    g.es["assoc_weight"] = e[weight].astype(float).tolist()
+    g.es["abs_" + weight] = e["abs_" + weight].tolist()
     if "q_value" in e.columns:
         g.es["q_value"] = e["q_value"].astype(float).tolist()
     if "n_copresent" in e.columns:
         g.es["n_copresent"] = e["n_copresent"].astype(int).tolist()
+    for col in edge_attrs:
+        g.es[col] = e[col].astype(float).tolist()
     g.write_graphml(stem + ".graphml")
     return {"edgelist": stem + ".tsv", "graphml": stem + ".graphml",
             "n_nodes": len(names), "n_edges": len(e)}

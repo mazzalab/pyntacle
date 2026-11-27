@@ -67,6 +67,7 @@ New commands:
 -  ``percolation``: spreading dynamics with per-edge thresholds, with an interactive report.
 -  ``extract``: keep the largest components, the N-th largest, or the components that contain given nodes.
 -  ``omics``: build networks from RNA-seq counts or microbiome abundances.
+-  ``omics metagenomics --method toposcore``: TOPOSCORE (Derosa et al. 2024, *Cell* 187:3373–3389): a co-occurrence network of the taxa associated with survival or with two groups, two species-interacting groups (SIG1, SIG2), and a score and class for every sample; ``--signature`` scores new samples with an existing signature.
 -  ``communities percolation``: clique percolation.
 -  ``generate lattice``: regular lattices.
 

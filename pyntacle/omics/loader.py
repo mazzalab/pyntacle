@@ -109,6 +109,44 @@ def read_metadata(path, sep=None):
     return meta
 
 
+def _sample_columns(X, ids=()):
+    """Annotation columns next to the samples (MetaPhlAn's NCBI_tax_id, a
+    BIOM table's taxonomy) are not samples."""
+    X.columns = X.columns.astype(str)
+    ids = set(ids)
+    return X[[c for c in X.columns if c in ids or pd.api.types.is_numeric_dtype(X[c])]]
+
+
+def _as_float(X):
+    try:
+        return X.astype(float)
+    except ValueError:
+        raise SystemExit("ERROR: non-numeric values in the matrix columns of the samples")
+
+
+def load_matrix(matrix_path, meta=None, sep=None, prov=None, features=None):
+    """Features x samples matrix, for pipelines whose samples are not split into
+    groups. With metadata, the samples are those it lists (orientation
+    detected from their ids); without, the file must have features in rows,
+    as profilers write it, and every numeric column is a sample."""
+    raw = read_table(matrix_path, sep)
+    X = _sample_columns(orient(raw, meta.index) if meta is not None else raw,
+                        meta.index if meta is not None else ())
+    if features is not None:
+        X = features(X)
+    n_matrix = X.shape[1]
+    if meta is not None:
+        X = X[[s for s in X.columns if s in meta.index]]
+    if prov is not None:
+        prov.record("input", "samples_in_matrix", n_matrix, "data-driven")
+        prov.record("input", "samples_used", X.shape[1], "data-driven",
+                    "{} not in metadata".format(n_matrix - X.shape[1]) if meta is not None else
+                    "no metadata: every numeric column is a sample")
+    if X.shape[1] == 0:
+        raise SystemExit("ERROR: no sample left in the matrix")
+    return check_matrix(_as_float(X))
+
+
 def load_inputs(matrix_path, metadata_path, group_col, groups=None, sep=None, prov=None,
                 features=None):
     """Matrix restricted to the labelled samples, and their labels.
@@ -117,12 +155,7 @@ def load_inputs(matrix_path, metadata_path, group_col, groups=None, sep=None, pr
     if group_col not in meta.columns:
         raise SystemExit("ERROR: --group-col {!r} not in metadata columns: {}".format(
             group_col, ", ".join(map(str, meta.columns[:20]))))
-    X = orient(read_table(matrix_path, sep), meta.index)
-    X.columns = X.columns.astype(str)
-    # annotation columns next to the samples (MetaPhlAn's NCBI_tax_id, a
-    # BIOM table's taxonomy) are not samples
-    X = X[[c for c in X.columns
-           if c in meta.index or pd.api.types.is_numeric_dtype(X[c])]]
+    X = _sample_columns(orient(read_table(matrix_path, sep), meta.index), meta.index)
     if features is not None:
         X = features(X)
     labels = meta[group_col]
@@ -140,9 +173,4 @@ def load_inputs(matrix_path, metadata_path, group_col, groups=None, sep=None, pr
         prov.record("input", "samples_used", len(shared), "data-driven",
                     "{} without group label, {} not in metadata".format(
                         n_nan, X.shape[1] - len(set(X.columns) & set(meta.index))))
-    X = X[shared]
-    try:
-        X = X.astype(float)
-    except ValueError:
-        raise SystemExit("ERROR: non-numeric values in the matrix columns of the samples")
-    return check_matrix(X), labels.loc[shared]
+    return check_matrix(_as_float(X[shared])), labels.loc[shared]
