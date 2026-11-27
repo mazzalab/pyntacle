@@ -65,6 +65,25 @@ def _prevalence(value):
 	return "auto" if value == "auto" else _number(float, lambda x: 0 < x <= 1, "'auto' or a number in (0, 1]")(value)
 
 
+def _pair(test, text):
+	"""Two comma-separated numbers LOW,HIGH with LOW <= HIGH that pass `test`."""
+	def check(value):
+		try:
+			low, high = (float(p) for p in value.split(","))
+		except ValueError:
+			raise argparse.ArgumentTypeError("{!r} is not two comma-separated numbers LOW,HIGH".format(value))
+		if not (low <= high and test(low, high)):
+			raise argparse.ArgumentTypeError("{!r} is not {}".format(value, text))
+		return low, high
+	check.__name__ = "float pair"
+	return check
+
+
+_band = _pair(lambda lo, hi: 0 < lo <= 1 <= hi, "LOW,HIGH with 0 < LOW <= 1 <= HIGH")
+_cutoffs = _pair(lambda lo, hi: 0 <= lo and hi <= 1, "LOW,HIGH with 0 <= LOW <= HIGH <= 1")
+_percent_range = _pair(lambda lo, hi: 0 <= lo < hi <= 100, "LOW,HIGH with 0 <= LOW < HIGH <= 100")
+
+
 def create_parser() -> argparse.ArgumentParser:
 
 	parser = argparse.ArgumentParser(description= Fore.GREEN + Style.BRIGHT +'''\n\n
@@ -381,21 +400,21 @@ def create_parser() -> argparse.ArgumentParser:
 	percolation.add_argument('-v', '--verbose', action='store_true', help='-[optional] Use this flag to receive prints of partial results of the measures.', required=False)
 
 	# ---- omics ----
-	omics = subparsers.add_parser('omics', allow_abbrev=False, usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + '{transcriptomics | metagenomics}' + Fore.CYAN + ' -i {matrix} (-m {metadata} --group-col {column} | --tcga) -o {outdir} [optional parameters]' + Style.RESET_ALL,
-		help='''Builds one network per sample group from a raw count (transcriptomics) or abundance (metagenomics) matrix, ready for the other Pyntacle commands. Needs: pip install scikit-learn statsmodels''',
-		description=Fore.RED + Style.BRIGHT + '''Pipelines:\n''' + Fore.GREEN + Style.BRIGHT + ''' · transcriptomics:''' + Style.RESET_ALL + Fore.CYAN + ''' raw counts (or log2(count+1)) -> median-of-ratios -> GMM gene selection -> expression gate -> Ledoit-Wolf partial correlations -> permutation FDR.\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · metagenomics:''' + Style.RESET_ALL + Fore.CYAN + ''' relative abundances or read counts -> prevalence panel -> closure, multiplicative replacement, CLR -> graphical lasso with StARS.\n\n''' + Style.RESET_ALL + '''The edge list Weight is the signed partial correlation r: analyse the networks with -w --weight-type signed.''',
+	omics = subparsers.add_parser('omics', allow_abbrev=False, usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + '{transcriptomics | metagenomics}' + Fore.CYAN + ' -i {matrix} (-m {metadata} --group-col {column} | --tcga) -o {outdir} [optional parameters]' + Style.RESET_ALL + '\n       ' + Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + 'metagenomics --method toposcore' + Fore.CYAN + ' -i {abundances} -m {metadata} (--time {column} --event {column} | --group-col {column} --groups {unfavourable},{favourable}) -o {outdir} [optional parameters]' + Style.RESET_ALL + '\n       ' + Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + 'metagenomics --method toposcore' + Fore.CYAN + ' -i {abundances} --signature {file} --cutoffs {low},{high} -o {outdir} [optional parameters]' + Style.RESET_ALL,
+		help='''Builds one network per sample group from a raw count (transcriptomics) or abundance (metagenomics) matrix, ready for the other Pyntacle commands, or a TOPOSCORE signature and score (metagenomics --method toposcore). Needs: pip install scikit-learn statsmodels''',
+		description=Fore.RED + Style.BRIGHT + '''Pipelines:\n''' + Fore.GREEN + Style.BRIGHT + ''' · transcriptomics:''' + Style.RESET_ALL + Fore.CYAN + ''' raw counts (or log2(count+1)) -> median-of-ratios -> GMM gene selection -> expression gate -> Ledoit-Wolf partial correlations -> permutation FDR.\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · metagenomics:''' + Style.RESET_ALL + Fore.CYAN + ''' relative abundances or read counts -> prevalence panel -> closure, multiplicative replacement, CLR -> graphical lasso with StARS (--method glasso, the default).\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · metagenomics --method toposcore:''' + Style.RESET_ALL + Fore.CYAN + ''' TOPOSCORE (Derosa et al. 2024, Cell 187:3373-3389, doi:10.1016/j.cell.2024.05.029). Each taxon is dichotomised at its median relative abundance (present/absent when the median is 0) -> one Cox model per taxon (--time, --event) or Fisher's exact test against two groups (--group-col, --groups), kept when HR (or OR) <= 0.80 or >= 1.25 -> co-occurrence network: Fisher's exact test on presence/absence, edge = -log10(p) x sign(OR - 1), Bonferroni p <= 0.05 -> Ward clustering, Manhattan distance, 7 clusters -> risk clusters form SIG1, protective clusters SIG2 -> per sample S = (#SIG2 present/|SIG2| - #SIG1 present/|SIG1| + 1)/2 -> SIG1 if S <= LOW, SIG2 if S >= HIGH, cut-offs at local maxima of Youden's J -> gray zone: SIG2+ if 0 < Akkermansia muciniphila < 4.8%, SIG1+ otherwise. With --signature FILE --cutoffs LOW,HIGH an existing signature scores new samples; no outcome is needed.\n\n''' + Style.RESET_ALL + '''The edge list Weight is the signed partial correlation r (glasso) or the signed score -log10(p) x sign(OR - 1) (toposcore): analyse the networks with -w --weight-type signed.''',
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	omics.add_argument(dest='subcommand', choices=['transcriptomics', 'metagenomics'], help='Select the pipeline')
 	omics.add_argument('-i', '--inputFile', required=True, help='-[required] Feature x sample matrix (or sample x feature: detected from the metadata ids). TSV, or CSV by extension; may be compressed')
-	omics.add_argument('-m', '--metadata', default=None, help='-[required unless --tcga] Sample metadata table, first column = sample id')
-	omics.add_argument('--group-col', default=None, help='-[required with -m] Metadata column with the sample group (one network per group)')
-	omics.add_argument('--groups', default=None, help='-[optional] Comma-separated group values to keep (default: all)')
+	omics.add_argument('-m', '--metadata', default=None, help='-[required unless --tcga or --signature] Sample metadata table, first column = sample id')
+	omics.add_argument('--group-col', default=None, help='-[required with -m, except with --method toposcore and --time] Metadata column with the sample group: one network per group; with --method toposcore, the column of the two outcome groups')
+	omics.add_argument('--groups', default=None, help='-[optional] Comma-separated group values to keep (default: all); with --method toposcore, exactly two, the unfavourable one first')
 	omics.add_argument('-o', '--outdir', required=True, help='-[required] Output directory (created if missing)')
 	omics.add_argument('--prefix', default=None, help='-[optional] Output file prefix (default: input file name without extension)')
 	omics.add_argument('--sep', default=None, help='-[optional] Field separator of the matrix and the metadata (default: comma for .csv, tab otherwise)')
-	omics.add_argument('--covariates', default=None, help='-[optional] Comma-separated metadata columns regressed out of every feature, per group')
-	omics.add_argument('--seed', type=_seed, default=None, help='-[optional] Random seed (default: 20260731 transcriptomics, 0 metagenomics)')
-	omics.add_argument('--save-stages', action='store_true', help='-[optional] Also write the intermediate matrices')
+	omics.add_argument('--covariates', default=None, help='-[optional] Comma-separated metadata columns regressed out of every feature, per group; with --method toposcore, added to every Cox model (needs --time and --event)')
+	omics.add_argument('--seed', type=_seed, default=None, help='-[optional] Random seed (default: 20260731 transcriptomics, 0 metagenomics); --method toposcore has no random step and refuses it')
+	omics.add_argument('--save-stages', action='store_true', help='-[optional] Also write the intermediate matrices (toposcore: the dichotomised taxa, 1 = above the median)')
 	omics.add_argument('--input-scale', choices=['auto', 'counts', 'log2p1'], default='auto', help='-[transcriptomics] Scale of the input values (default: detected)')
 	omics.add_argument('--tcga', action='store_true', help='-[transcriptomics] Groups from the TCGA barcodes (see --tcga-types), one sample per patient; replaces -m and --group-col')
 	omics.add_argument('--tcga-types', default='01:tumor,11:normal', help='-[transcriptomics] With --tcga: sample type codes to keep and their group names (default 01:tumor,11:normal)')
@@ -407,10 +426,23 @@ def create_parser() -> argparse.ArgumentParser:
 	omics.add_argument('--fdr', type=_fraction, default=0.001, help='-[transcriptomics] Edge FDR (default 0.001)')
 	omics.add_argument('--n-perm', type=_pos_int, default=3, help='-[transcriptomics] Permutations for the null (default 3)')
 	omics.add_argument('--rank', choices=['kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'species', 'strain'], default=None, help='-[metagenomics] Taxonomic rank to analyse when the feature ids are lineages (MetaPhlAn, QIIME 2)')
-	omics.add_argument('--prevalence', type=_prevalence, default='auto', help="-[metagenomics] Prevalence threshold in (0, 1], or 'auto' (default)")
+	omics.add_argument('--prevalence', type=_prevalence, default=None, help="-[metagenomics] Prevalence threshold in (0, 1], or 'auto' (glasso only). Default: auto with glasso, 0.025 with toposcore")
 	omics.add_argument('--stars-beta', type=_stars_beta, default=0.10, help='-[metagenomics] StARS instability bound, in (0, 0.5) (default 0.10)')
 	omics.add_argument('--n-sub', type=_pos_int, default=50, help='-[metagenomics] StARS subsamples (default 50)')
 	omics.add_argument('--max-iter', type=_pos_int, default=200, help='-[metagenomics] Iteration limit of each graphical lasso fit; fits that reach it are counted in the report (default 200)')
+	omics.add_argument('--method', choices=['glasso', 'toposcore'], default='glasso', help='-[metagenomics] glasso: one network per group (default); toposcore: TOPOSCORE signature, network and score (Derosa et al. 2024)')
+	omics.add_argument('--time', default=None, help='-[toposcore] Metadata column with the survival time; with --event, the outcome is screened with Cox models (as in the paper). Same unit as --landmark')
+	omics.add_argument('--event', default=None, help='-[toposcore] Metadata column with the event indicator: 1/0 or True/False (1 = event, e.g. death)')
+	omics.add_argument('--landmark', type=_pos_float, default=12.0, help='-[toposcore] Time that defines the endpoint of the cut-offs: event before it = unfavourable, follow-up reaching it = favourable, censored before it = not evaluable (default 12: the paper\'s OS12, in months)')
+	omics.add_argument('--hr-band', type=_band, default='0.80,1.25', help='-[toposcore] Taxa kept by the screen: HR (or OR with two groups) <= LOW or >= HIGH (default 0.80,1.25)')
+	omics.add_argument('--exclude', default=None, help="-[toposcore] Comma-separated taxa left out of the screen, or 'none' (default: Akkermansia muciniphila, Alistipes senegalensis, Bacteroides caccae, as in the paper)")
+	omics.add_argument('--edge-alpha', type=_fraction, default=0.05, help='-[toposcore] Bonferroni-corrected p-value of Fisher\'s exact test below which a co-occurrence edge is kept (default 0.05)')
+	omics.add_argument('--clusters', type=_pos_int, default=7, help='-[toposcore] Number of Ward clusters (default 7)')
+	omics.add_argument('--purity', type=_number(float, lambda x: 0.5 < x <= 1, "a number in (0.5, 1]"), default=0.90, help='-[toposcore] Share of risk (protective) taxa that makes a cluster part of SIG1 (SIG2); in (0.5, 1] (default 0.90)')
+	omics.add_argument('--cutoffs', type=_cutoffs, default=None, help='-[toposcore] S cut-offs LOW,HIGH: SIG1 if S <= LOW, SIG2 if S >= HIGH, gray zone between (default: the two highest local maxima of Youden\'s J; required with --signature)')
+	omics.add_argument('--rescue-taxon', default='Akkermansia muciniphila', help="-[toposcore] Taxon whose relative abundance splits the gray zone, or 'none' (default Akkermansia muciniphila)")
+	omics.add_argument('--rescue-range', type=_percent_range, default='0,4.8', help='-[toposcore] Gray-zone samples with LOW < rescue taxon %% < HIGH are SIG2+, the others SIG1+ (default 0,4.8)')
+	omics.add_argument('--signature', default=None, help='-[toposcore] Signature file (columns taxon, signature = SIG1 or SIG2), e.g. <prefix>_toposcore_signature.tsv: score the samples with it instead of building one')
 	omics._optionals.title = Fore.CYAN + Style.BRIGHT + "Arguments" + Style.RESET_ALL
 	omics._positionals.title = Fore.MAGENTA + Style.BRIGHT + "Subcommand" + Style.RESET_ALL
 
