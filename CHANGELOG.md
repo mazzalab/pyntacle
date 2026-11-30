@@ -50,6 +50,7 @@ New commands:
 - `extract`: keep the largest components, the N-th largest, or the components that contain given nodes.
 - `omics`: build networks from RNA-seq counts or microbiome abundances.
 - `omics metagenomics --method toposcore`: TOPOSCORE (Derosa et al. 2024, Cell 187:3373-3389): a co-occurrence network of the taxa associated with survival or with two groups, two species-interacting groups (SIG1, SIG2), and a score and class for every sample; `--signature` scores new samples with an existing signature.
+- `multilayer`: two or three networks on the same nodes analysed as one multilayer network: layer comparison and the coupling ω* (`describe`), versatility, key players on the multilayer distance with a compiled kernel, multilayer communities (Mucha et al. 2010) and percolation of the largest viable cluster.
 - `communities percolation`: clique percolation.
 - `generate lattice`: regular lattices.
 

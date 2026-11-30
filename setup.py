@@ -17,8 +17,8 @@ except ImportError:
 
 EXT_DIR = os.path.join("pyntacle", "_ext")
 
-# Only cython_metrics runs parallel loops (-np).
-OPENMP_EXTENSIONS = {"pyntacle._ext.cython_metrics"}
+# cython_metrics and multilayer_metrics run parallel loops (-np).
+OPENMP_EXTENSIONS = {"pyntacle._ext.cython_metrics", "pyntacle._ext.multilayer_metrics"}
 
 OPENMP_TEST = """
 #include <omp.h>
@@ -83,7 +83,7 @@ def ext(name):
     return Extension("pyntacle._ext." + name, [os.path.join(EXT_DIR, name + SOURCE_EXT)])
 
 
-extensions = [ext(name) for name in ("cython_metrics", "kp_metrics", "group_metrics", "utils")]
+extensions = [ext(name) for name in ("cython_metrics", "kp_metrics", "group_metrics", "utils", "multilayer_metrics")]
 
 if USE_CYTHON:
     extensions = cythonize(extensions, compiler_directives={"language_level": "3"},

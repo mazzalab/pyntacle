@@ -178,6 +178,13 @@ def main(args):
 		run_omics(args)
 		return
 
+	if args.command == "multilayer":
+		from pyntacle.multilayer.cli import run_multilayer
+		if args.runs is None:
+			args.runs = 50 if args.subcommand == "percolation" else 20
+		run_multilayer(args)
+		return
+
 	# generate has neither: it writes undirected, unweighted networks
 	directed = bool(getattr(args, "directed", False))
 	weighted = bool(getattr(args, "weight", False))
