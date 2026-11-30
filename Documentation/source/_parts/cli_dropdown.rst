@@ -108,6 +108,17 @@
        </details>
 
        <details class="pyntacle-details nested">
+         <summary>multilayer<span class="chev"></span></summary>
+         <div class="pyntacle-details-body">
+
+:doc:`Open multilayer <cli/multilayer/index>`
+
+.. raw:: html
+
+         </div>
+       </details>
+
+       <details class="pyntacle-details nested">
          <summary>omics<span class="chev"></span></summary>
          <div class="pyntacle-details-body">
 

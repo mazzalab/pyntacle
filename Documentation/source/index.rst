@@ -26,8 +26,9 @@ identification, mesoscale analysis, and infection-percolation dynamics.
       :link: cli/index
       :link-type: doc
 
-      Full reference for all 12 commands: local, global, keyplayer, groupcentrality,
-      mesoscale, percolation, communities, set, convert, extract, generate, omics.
+      Full reference for all 13 commands: local, global, keyplayer, groupcentrality,
+      mesoscale, percolation, communities, set, convert, extract, generate, omics,
+      multilayer.
 
 .. grid:: 2
 
@@ -93,6 +94,7 @@ Contents
    mesoScales/mesoScales
    percolation/percolation
    omics/omics
+   multilayer/multilayer
    graphUtilities/graphUtilities
 
 .. toctree::

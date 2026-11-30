@@ -16,6 +16,7 @@ This section documents Pyntacle’s command-line interface (CLI). Each top-level
    keyplayer/index
    local/index
    mesoscale/index
+   multilayer/index
    omics/index
    percolation/index
    set/index
