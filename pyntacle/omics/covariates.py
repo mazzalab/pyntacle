@@ -24,6 +24,6 @@ def design_matrix(meta, columns):
     return pd.concat(parts, axis=1)
 
 
-def residualise(Y, design):
+def residualize(Y, design):
     B, *_ = np.linalg.lstsq(design.values, Y.values, rcond=None)
     return pd.DataFrame(Y.values - design.values @ B, index=Y.index, columns=Y.columns)

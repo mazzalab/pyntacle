@@ -10,7 +10,7 @@ from pyntacle.utility import *
 
 def check_input_values(size, nei):
     """Watts-Strogatz starts from a ring where each node reaches the nodes up to
-    `nei` steps away, 2 * nei neighbours in all: they must be fewer than the nodes."""
+    `nei` steps away, 2 * nei neighbors in all: they must be fewer than the nodes."""
     return nei >= 1 and 2 * nei < size
 
 def igraph_to_graphviz(grafo,weighted=False,directed=False):

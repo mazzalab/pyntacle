@@ -97,10 +97,10 @@ def run_multilayer(args):
         print(f"Edge weights: {describe_weights(weight_info)}")
     print("")
 
-    omega, c, normalise = float(args.omega), float(args.switch_cost), args.normalise
+    omega, c, normalize = float(args.omega), float(args.switch_cost), args.normalize
     t0 = time.time()
     try:
-        om_star = M.omega_star(ml, normalise)
+        om_star = M.omega_star(ml, normalize)
     except Exception as err:      # eigensolver failures: report, carry on without omega*
         warn(f"omega* could not be computed ({err})")
         om_star = float("nan")
@@ -109,7 +109,7 @@ def run_multilayer(args):
                for (_, row), name, path in zip(lt.iterrows(), ml.layer_names, files)]
     header += [("Network Overview", None), ("Number of nodes", ml.n), ("Edge weights", describe_weights(weight_info)),
                ("Omega", fmt(omega)), ("Omega*", f"{om_star:.4g}"), ("Switch cost c", fmt(c)),
-               ("Layer normalisation", normalise)]
+               ("Layer normalization", normalize)]
     if omega > om_star:
         print(f"Coupling omega = {fmt(omega)} is above the structural transition omega* = {om_star:.4g}: "
               "the layers behave as one network.")
@@ -121,15 +121,15 @@ def run_multilayer(args):
     html = os.path.join(outdir, f"{stem}_multilayer_{sub}.html")
     payload = {"layers": ml.layer_names, "files": [os.path.basename(p) for p in files], "n": ml.n,
                "omega": omega, "omega_star": om_star, "c": "inf" if math.isinf(c) else c,
-               "normalise": normalise, "weights": describe_weights(weight_info),
+               "normalize": normalize, "weights": describe_weights(weight_info),
                "missing": missing, "layer_table": lt}
 
     try:
         if sub == "describe":
             pt = M.pair_table(ml)
             red = M.reducibility(ml)
-            curve = M.lambda2_curve(ml, LAMBDA_GRID, normalise)
-            lam_bar = M.lambda2_mean(ml, normalise)
+            curve = M.lambda2_curve(ml, LAMBDA_GRID, normalize)
+            lam_bar = M.lambda2_mean(ml, normalize)
             qt = pd.DataFrame({"Layers": list(range(ml.L, 0, -1)), "q": red["q"],
                                "Merged": [""] + [m["Merged"] for m in red["merges"]],
                                "Sqrt JSD": [np.nan] + [m["Sqrt JSD"] for m in red["merges"]]})
@@ -147,21 +147,21 @@ def run_multilayer(args):
         elif sub == "versatility":
             from pyntacle.multilayer.distance import physical_distances
             D = physical_distances(ml, c, engine, nprocs)
-            nt, vers = M.node_table(ml, omega, normalise, D=D,
+            nt, vers = M.node_table(ml, omega, normalize, D=D,
                                     omega_s=om_star if np.isfinite(om_star) else None)
-            dom = M.layer_dominance(ml, vers["eigenvector"], normalise)
+            dom = M.layer_dominance(ml, vers["eigenvector"], normalize)
             header += [("Eigenvector versatility vs eigenvector (Spearman)",
                         ", ".join(f"{k} {v:.3f}" for k, v in dom.items()))]
             nt = nt.sort_values("Eigenvector versatility", ascending=False, kind="stable")
             show_table(round_report(nt))
             top = max(ml.layer_names, key=lambda k: dom[k] if np.isfinite(dom[k]) else -2)
-            if normalise == "none" and dom[top] > DOMINANCE:
+            if normalize == "none" and dom[top] > DOMINANCE:
                 lm = dict(zip(ml.layer_names, ml.lmax()))
                 warn(f"eigenvector versatility follows layer {top} (Spearman {dom[top]:.2f} with its "
                      f"eigenvector): {top} has the largest leading eigenvalue ("
                      + ", ".join(f"{k} {v:.3g}" for k, v in lm.items())
-                     + "). Use --normalise lmax to give every layer the same weight.")
-                header += [("Warning", f"eigenvector versatility follows layer {top}; see --normalise lmax")]
+                     + "). Use --normalize lmax to give every layer the same weight.")
+                header += [("Warning", f"eigenvector versatility follows layer {top}; see --normalize lmax")]
             write_report(report, sub, header, [("Nodes", nt)])
             payload.update(nodes=nt, dominance=dom, layout=_layout(ml), edges=_edges(ml))
 
@@ -198,7 +198,7 @@ def run_multilayer(args):
 
         elif sub == "communities":
             from pyntacle.multilayer.communities import mucha, omega_scan
-            r = mucha(ml, omega, args.gamma, args.runs, args.seed, normalise)
+            r = mucha(ml, omega, args.gamma, args.runs, args.seed, normalize)
             ct = pd.DataFrame({"Node": ml.names})
             for l, name in enumerate(ml.layer_names):
                 ct[f"Community {name}"] = r["membership"][l]
@@ -211,14 +211,14 @@ def run_multilayer(args):
             sections = [("Communities", ct)]
             scan = None
             if args.scan:
-                scan = omega_scan(ml, SCAN_GRID, args.gamma, args.runs, args.seed, normalise)
+                scan = omega_scan(ml, SCAN_GRID, args.gamma, args.runs, args.seed, normalize)
                 sections.append(("Omega scan", scan))
                 show_table(round_report(scan))
             write_report(report, sub, header, sections)
             payload.update(communities=ct, Q=r["Q"], scan=scan, layout=_layout(ml), edges=_edges(ml))
 
         elif sub == "percolation":
-            vers = M.versatility(ml, omega, normalise)["eigenvector"]
+            vers = M.versatility(ml, omega, normalize)["eigenvector"]
             p = M.percolation(ml, vers, args.runs, args.seed)
             rows = []
             for order, curves in p["curves"].items():

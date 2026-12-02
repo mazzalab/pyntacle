@@ -74,7 +74,7 @@ Network preparation
 Communities are searched on the undirected version of the network. A directed
 pair of reciprocal edges (A→B and B→A) becomes one edge whose strength is the
 sum of the two. ``-r`` removes nodes before the search, and ``-g`` restricts it
-to the largest component; without ``-g`` every component is analysed.
+to the largest component; without ``-g`` every component is analyzed.
 
 Clique percolation
 ^^^^^^^^^^^^^^^^^^

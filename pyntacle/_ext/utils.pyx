@@ -122,7 +122,7 @@ cdef CSR* csr_from_edges(int[:, :] edges, double[:] w, int n) noexcept nogil:
     """Build a CSR straight from an undirected edge list. NULL on alloc failure.
 
     Reproduces exactly what csr_alloc would produce from the dense weighted
-    adjacency, without ever materialising the n x n matrix: an off-diagonal edge
+    adjacency, without ever materializing the n x n matrix: an off-diagonal edge
     (i, j) becomes the symmetric pair i->j and j->i, a self-loop (i, i) a single
     i->i entry. Zero-weight edges are skipped, matching the dense convention
     where a 0 cell means "no edge". Parallel edges are kept as separate CSR
@@ -175,7 +175,7 @@ cdef CSR* csr_from_edges(int[:, :] edges, double[:] w, int n) noexcept nogil:
         pos += deg[i]
     g.indptr[n] = pos
 
-    # Third pass: scatter neighbours using a moving cursor per row.
+    # Third pass: scatter neighbors using a moving cursor per row.
     cdef int* cursor = <int*> malloc(n * sizeof(int))
     if cursor == NULL:
         free(deg)

@@ -93,7 +93,7 @@ Options
      - bool
      - False
      - \ 
-     - Use this flag if your file doesn't have an header
+     - Use this flag if your file doesn't have a header
    * - ``-d``, ``--directed``
      - No
      - bool
@@ -262,7 +262,7 @@ Output files:
 - ``<graph>_groupcentrality_finder_<operation>_<algorithm>.<format>`` or
   ``<graph>_groupcentrality_info_<operation>.<format>`` — the network with the
   found set (``gc-finder``) or the given set (``gc-info``) highlighted. With
-  ``-oper all`` each metric's set has its own colour, and a node in several
+  ``-oper all`` each metric's set has its own color, and a node in several
   sets is drawn as nested discs. With ties only the first optimal set is drawn.
 - ``<graph>_groupcentrality.html`` — interactive network report (D3), same
   metric-highlight/search/edge-toggle/SVG+PNG-export pattern as the

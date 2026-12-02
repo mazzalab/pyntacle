@@ -55,7 +55,7 @@ Options
      - bool
      - False
      - \ 
-     - Use this flag if your file doesn't have an header
+     - Use this flag if your file doesn't have a header
    * - ``-d``, ``--directed``
      - No
      - bool
@@ -269,12 +269,12 @@ Output files:
 
 - ``report_<graph>_percolation.tsv`` — activation and recovery step of every node (see :doc:`../../outputs`)
 - ``<graph>_percolation.html`` — interactive report: the network animation
-  (time slider with play/pause/step/speed, nodes coloured susceptible /
+  (time slider with play/pause/step/speed, nodes colored susceptible /
   infected / recovered, infection edges shown per step or cumulatively) with
   the epidemic curve (S, I and R counts over time) below it, whose marker
   follows the slider and which jumps the animation to the clicked time. The
   sidebar shows the counts at the current time, a node search (state, degree,
-  infection and recovery times, infecting neighbour), display switches, the
+  infection and recovery times, infecting neighbor), display switches, the
   outcome (nodes ever infected, peak, duration) and the run parameters. Both
   plots export to PNG.
 

@@ -47,7 +47,7 @@ Options
      - bool
      - False
      - \ 
-     - Use this flag if your file doesn't have an header
+     - Use this flag if your file doesn't have a header
    * - ``-d``, ``--directed``
      - No
      - bool

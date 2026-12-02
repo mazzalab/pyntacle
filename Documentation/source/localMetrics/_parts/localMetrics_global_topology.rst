@@ -99,7 +99,7 @@ The (local) **clustering coefficient** of a node :math:`v_i` is defined as the p
 .. math::
   CC_i = \frac{\text{number of closed triangles connected to } v_i}{\text{number of triples centered around } v_i}
 
-The **average clustering coefficient** is the arithmetic mean of :math:`CC_i` over the :math:`N_2` nodes of degree 2 or more, the only ones with triples centred on them:
+The **average clustering coefficient** is the arithmetic mean of :math:`CC_i` over the :math:`N_2` nodes of degree 2 or more, the only ones with triples centered on them:
 
 .. math::
   CC_G = \frac{1}{N_2}\sum_{i:\ k_i \geq 2} CC_i
@@ -115,7 +115,7 @@ The **global clustering coefficient** (transitivity) is the fraction of connecte
 .. math::
   C_G = \frac{3 \times \text{number of triangles}}{\text{number of connected triples}} = \frac{\sum_{i=1}^{N} k_i (k_i - 1) \, CC_i}{\sum_{i=1}^{N} k_i (k_i - 1)}
 
-It is a weighted average of the local clustering coefficients, each weighted by the number of triples centred on the node,
+It is a weighted average of the local clustering coefficients, each weighted by the number of triples centered on the node,
 so high-degree nodes count more than in the average clustering coefficient. It ignores edge weights and direction, and is 0 when there is no connected triple.
 Releases up to 1.3.2 reported this value as "Weighted clustering coefficient".
 

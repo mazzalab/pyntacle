@@ -5,7 +5,7 @@ A **multilayer network** describes the same nodes through several kinds of
 relation, one network per relation (a *layer*). For example, a set of patients
 can be joined once by similar mutations, once by similar expression and once by
 similar microbiota. The ``multilayer`` command (:doc:`../cli/multilayer/index`)
-analyses two or three layers together. It uses the formalism of
+analyzes two or three layers together. It uses the formalism of
 `De Domenico et al. (2013)`_, in which each node has one *replica* per layer and
 every replica of a node is coupled to its other replicas (categorical coupling).
 
@@ -40,7 +40,7 @@ Here :math:`J_L` is the :math:`L \times L` matrix of ones. Its Laplacian is
 :math:`\mathcal{L}(\omega) = \mathcal{D} - \mathcal{A}(\omega)`, where
 :math:`\mathcal{D}` is the diagonal matrix of row sums.
 
-**Layer normalisation.** With ``--normalise lmax``, every :math:`A^{[l]}` is
+**Layer normalization.** With ``--normalize lmax``, every :math:`A^{[l]}` is
 divided by its largest eigenvalue :math:`\lambda_{\max}^{[l]}` before coupling.
 After this, no layer dominates the spectrum because it is denser or has
 stronger hubs.
@@ -130,7 +130,7 @@ For a node :math:`i`:
 layers, and 0 when they all sit in one layer. **Multiplexity** is the share of
 layers in which the node has at least one edge.
 
-**Shared neighbours** counts the neighbours that are linked to the node in at
+**Shared neighbors** counts the neighbors that are linked to the node in at
 least two layers.
 
 Versatility
@@ -144,7 +144,7 @@ by its maximum:
 - **eigenvector**: the leading eigenvector of :math:`\mathcal{A}`;
 - **Katz**: :math:`(I - \alpha\mathcal{A})^{-1}\mathbf{1}` with
   :math:`\alpha = 0.99/\lambda_{\max}(\mathcal{A})`;
-- **PageRank**: damping 0.85 on the row-normalised :math:`\mathcal{A}`.
+- **PageRank**: damping 0.85 on the row-normalized :math:`\mathcal{A}`.
 
 Eigenvector versatility is reported at ``--omega`` and at :math:`\omega^*`.
 
@@ -157,7 +157,7 @@ Eigenvector versatility is reported at ``--omega`` and at :math:`\omega^*`.
 
    Pyntacle reports the Spearman correlation of eigenvector versatility with
    the eigenvector centrality of each layer and of the aggregate. It warns when
-   the correlation with one layer exceeds 0.9. ``--normalise lmax`` removes
+   the correlation with one layer exceeds 0.9. ``--normalize lmax`` removes
    the effect.
 
 Multilayer distance and closeness
@@ -211,7 +211,7 @@ which layer the set fragments.
 Communities (``communities``)
 -----------------------------
 
-Communities of the replicas maximise the multilayer modularity of
+Communities of the replicas maximize the multilayer modularity of
 `Mucha et al. (2010)`_:
 
 .. math::
@@ -220,7 +220,7 @@ Communities of the replicas maximise the multilayer modularity of
 where :math:`2\mu` is the total strength of the supra-graph and :math:`\gamma`
 is the resolution (``--gamma``).
 
-Pyntacle maximises :math:`Q` with Louvain (`Blondel et al. 2008`_) on the
+Pyntacle maximizes :math:`Q` with Louvain (`Blondel et al. 2008`_) on the
 modularity matrix. It keeps the best of ``--runs`` restarts and numbers the
 communities by size.
 

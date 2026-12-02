@@ -26,6 +26,7 @@ from pyntacle.algorithms.group_centrality import *
 from pyntacle.algorithms.key_player import *
 from pyntacle.utility import *
 from pyntacle.communities import *
+from pyntacle.communities import _strength
 from pyntacle.generate import *
 from pyntacle.mesoscale import *
 from pyntacle.algorithms.greedy import *
@@ -51,7 +52,7 @@ def tied_sets_frame(tie_info, set_column, explode=False, score_column="Score"):
 	"""Turn the brute-force tie dictionary into the report table.
 
 	With several operations each row holds a whole node set in one cell, which is
-	the shape the SVG plot and the HTML normaliser already expect. For a single
+	the shape the SVG plot and the HTML normalizer already expect. For a single
 	operation the one-row-per-node shape is kept so the TSV still reads
 	as a node list. Either way SetID says which optimal set a row belongs to.
 	"""
@@ -194,7 +195,7 @@ def main(args):
 	if directed and args.command in ("keyplayer", "groupcentrality"):
 		sys.exit(Fore.RED + Style.BRIGHT +
 			f"ERROR: --directed is not supported by '{args.command}'. "
-			"Drop -d to analyse the network as undirected, or use the 'local' or "
+			"Drop -d to analyze the network as undirected, or use the 'local' or "
 			"'global' commands, which do handle directed graphs."
 			+ Style.RESET_ALL)
 
@@ -223,7 +224,7 @@ def main(args):
 	if not use_cython and int(getattr(args, "nprocs", 1)) > 1:
 		print(Fore.YELLOW + Style.BRIGHT +
 			f"WARNING: --engine python is single-threaded; -np {args.nprocs} will be ignored. "
-			"Drop --engine python to use the compiled kernels, which do honour -np."
+			"Drop --engine python to use the compiled kernels, which do honor -np."
 			+ Style.RESET_ALL)
 	# extensions built without OpenMP (setup.py found none) run on one thread
 	if use_cython and not OPENMP and int(getattr(args, "nprocs", 1)) > 1:
@@ -294,7 +295,7 @@ def main(args):
 		n_components = len(g.components())
 		print(f"Network: {g.vcount()} nodes, {g.ecount()} edges, {n_components} component(s)")
 		if g.ecount() == 0 and args.command in ANALYSIS_COMMANDS:
-			fail("the network has no edges: there is nothing to analyse")
+			fail("the network has no edges: there is nothing to analyze")
 		if n_components > 1 and args.command in Graphtacle.DISTANCE_COMMANDS:
 			warn(f"the network is split into {n_components} components; metrics based on "
 			     "shortest paths only see the pairs that can reach each other")
@@ -331,6 +332,13 @@ def main(args):
 		# all-pairs distances computed once and shared by radiality and radiality reach
 		sps_w = distance_matrix(g, weights=lengths)
 		diam_w = finite_max(sps_w)
+		# clustering ignores edge directions: a reciprocal pair (A->B, B->A) is one
+		# tie of summed strength, as in communities (Barrat's measure refuses parallel
+		# edges); without -w it counts triangles of the undirected structure
+		und = undirected_copy(g)
+		clustering = und.transitivity_local_undirected(
+			weights=_strength(und) if weighted else None,
+			mode="zero")
 		df =  pd.DataFrame({
 					"Node Name" : g.vs["label"],
 					"Degree": g.degree(), 
@@ -340,7 +348,7 @@ def main(args):
 					"Radiality": g.radiality(sps=sps_w, diameter=diam_w),
 					"Radiality reach": g.radiality_reach(sps=sps_w, diameter=diam_w),
 					# strength-based metrics: a heavier weight is a stronger tie
-					"Clustering Coefficient": g.transitivity_local_undirected(weights=g.affinities(),mode="zero"),
+					"Clustering Coefficient": clustering,
 					"Eccentricity": g.eccentricity(),
 					"Eigenvector (Scaled)": g.eigenvector_centrality(weights=g.affinities(),scale=True),
 					"Pagerank": g.pagerank(weights=g.affinities())

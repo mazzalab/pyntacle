@@ -12,7 +12,7 @@ Pyntacle computes the average fraction of geodesics intercepted by the group:
   \frac{\sigma_{st}(C)}{\sigma_{st}}
 
 The score is 1 when the group lies on every shortest path between the other
-nodes, as the centre of a star does.
+nodes, as the center of a star does.
 
 Implementation notes:
 

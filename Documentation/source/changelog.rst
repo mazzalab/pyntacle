@@ -17,10 +17,10 @@ Values reported for the same network can differ from 1.3.2 in these cases. On un
 | Metric                                                        | 1.3.2                                                            | 2.0                                                              |
 +===============================================================+==================================================================+==================================================================+
 | Group betweenness                                             | divided by the ordered pairs of nodes outside the set,           | divided by the unordered pairs (Everett and Borgatti): the       |
-|                                                               | (N−k)(N−k−1): the centre of a star scored 0.5                    | centre of a star scores 1. Every value is twice the 1.3.2 one;   |
+|                                                               | (N−k)(N−k−1): the center of a star scored 0.5                    | center of a star scores 1. Every value is twice the 1.3.2 one;   |
 |                                                               |                                                                  | the best sets are the same                                       |
 +---------------------------------------------------------------+------------------------------------------------------------------+------------------------------------------------------------------+
-| Group closeness, network with several components              | could favour a set inside a small component                      | scaled by the share of nodes the set reaches (Wasserman and      |
+| Group closeness, network with several components              | could favor a set inside a small component                       | scaled by the share of nodes the set reaches (Wasserman and      |
 |                                                               |                                                                  | Faust); same values on a connected network                       |
 +---------------------------------------------------------------+------------------------------------------------------------------+------------------------------------------------------------------+
 | Radiality, network with several components                    | a node it cannot reach counted as if at distance 0, so an        | only the nodes it reaches count, so an isolated node scores 0;   |
@@ -63,12 +63,12 @@ Commands
 
 New commands:
 
--  ``mesoscale``: generalised topological overlap (GTOM) and topological importance.
+-  ``mesoscale``: generalized topological overlap (GTOM) and topological importance.
 -  ``percolation``: spreading dynamics with per-edge thresholds, with an interactive report.
 -  ``extract``: keep the largest components, the N-th largest, or the components that contain given nodes.
 -  ``omics``: build networks from RNA-seq counts or microbiome abundances.
--  ``omics metagenomics --method toposcore``: TOPOSCORE (Derosa et al. 2024, *Cell* 187:3373–3389): a co-occurrence network of the taxa associated with survival or with two groups, two species-interacting groups (SIG1, SIG2), and a score and class for every sample; ``--signature`` scores new samples with an existing signature.
--  ``multilayer``: two or three networks on the same nodes analysed as one multilayer network: layer comparison and the coupling ω* (``describe``), versatility, key players on the multilayer distance with a compiled kernel, multilayer communities (Mucha et al. 2010) and percolation of the largest viable cluster.
+-  ``omics metagenomics --method toposcore --signature FILE``: TOPOSCORE (Derosa et al. 2024, *Cell* 187:3373–3389): the score and class of every sample from a published signature of two species-interacting groups (SIG1, SIG2), with the paper's cut-offs and Akkermansia rule; with an outcome, the AUC of the score; a network of the samples (each joined to its 5 nearest by Aitchison distance) and its figure, colored by class.
+-  ``multilayer``: two or three networks on the same nodes analyzed as one multilayer network: layer comparison and the coupling ω* (``describe``), versatility, key players on the multilayer distance with a compiled kernel, multilayer communities (Mucha et al. 2010) and percolation of the largest viable cluster.
 -  ``communities percolation``: clique percolation.
 -  ``generate lattice``: regular lattices.
 
@@ -182,4 +182,4 @@ Installation
 
 -  Pip-installable package with a ``pyntacle`` command; ``environment.yml`` provides Python 3.10 and igraph 0.10 (1.3.2: Python 3.7).
 -  Runs on Linux and macOS. The extensions need only the system's C compiler; OpenMP is used when the compiler has it (on macOS, ``llvm-openmp`` from conda), otherwise the searches run on one thread and ``-np`` prints a warning.
--  Licence: GPL-3.0.
+-  License: GPL-3.0.

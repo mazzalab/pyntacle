@@ -36,7 +36,7 @@ def run(X, labels, *, prov, meta=None, input_scale="auto", annotation=None,
         raise SystemExit("ERROR: {} sample(s) with no counts: {}".format(
             len(empty), ", ".join(map(str, empty[:5]))))
 
-    log_norm, sf = normalize.log_normalise(counts)
+    log_norm, sf = normalize.log_normalize(counts)
     prov.diagnostic("size_factors", sf.describe().round(4).to_dict())
 
     groups = list(dict.fromkeys(labels))
@@ -79,7 +79,7 @@ def run(X, labels, *, prov, meta=None, input_scale="auto", annotation=None,
         prov.record("gate", "quantile_" + g, q, "data-driven", "{} genes kept".format(D.shape[0]))
 
         kept = infer.zscore_genes(D).index
-        res = infer.permutation_fdr(infer.standardised_samples(D.loc[kept], design),
+        res = infer.permutation_fdr(infer.standardized_samples(D.loc[kept], design),
                                     n_perm=n_perm, seed=seed)
         edges = infer.edges_at_fdr(res, np.array(kept), fdr)
         prov.record("network", "lambda_LW_" + g, round(res["lam"], 4), "data-driven")

@@ -71,7 +71,7 @@ def test_matrix_with_an_isolated_vertex(tmp_path):
     """An all-zero row is a real vertex; dropping it would shift every index.
 
     The adjacency matrix is the only format that can express an isolated vertex,
-    and the CSR builder has to give it an empty neighbour range rather than
+    and the CSR builder has to give it an empty neighbor range rather than
     skipping it.
     """
     path = write(tmp_path, "isolate.mat",

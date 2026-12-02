@@ -619,7 +619,7 @@ ul.overview-list li{padding:.15rem 0;}
 .links line{stroke:#9aa5b1;stroke-opacity:.55;}
 .nodes circle{stroke:#fff;stroke-width:1.2px;fill:#3f7cac;}
 .nodetext text{font-size:11px;fill:var(--text);}
-/* order matters: a set member that is also a neighbour stays red, and the
+/* order matters: a set member that is also a neighbor stays red, and the
    clicked/hovered node turns yellow but keeps the set's dark ring */
 .neighbor-node{fill:#ff8f00 !important;}
 .keyplayer-node{fill:#f44336 !important;stroke:#7f1d1d !important;stroke-width:3px !important;}
@@ -691,7 +691,7 @@ table.metrics-table th,table.metrics-table td{padding:.4rem .5rem;border-bottom:
     <div class="hl-legend">
         <span><i style="background:#f44336;box-shadow:0 0 0 2px #7f1d1d;"></i>Selected set</span>
         <span><i style="background:#ffce44;"></i>Clicked node</span>
-        <span><i style="background:#ff8f00;"></i>Neighbours</span>
+        <span><i style="background:#ff8f00;"></i>Neighbors</span>
     </div>
     <p class="kp-readout">Click empty space to clear all highlights.</p>
 </div>
@@ -849,7 +849,7 @@ function showNodeInfo(d){
     });
 }
 
-// Empty-space click drops everything: the clicked node, its neighbours and
+// Empty-space click drops everything: the clicked node, its neighbors and
 // the highlighted set. Picking a metric again brings a set back.
 svg.on("click", function(){ clearClickHighlight(); clearSetHighlight(); });
 
@@ -1106,7 +1106,7 @@ ul.overview-list li{padding:.15rem 0;}
 .links line{stroke:#9aa5b1;stroke-opacity:.55;}
 .nodes circle{stroke:#fff;stroke-width:1.2px;fill:#3f7cac;}
 .nodetext text{font-size:11px;fill:var(--text);}
-/* order matters: a set member that is also a neighbour stays red, and the
+/* order matters: a set member that is also a neighbor stays red, and the
    clicked/hovered node turns yellow but keeps the set's dark ring */
 .neighbor-node{fill:#ff8f00 !important;}
 .groupcentrality-node{fill:#f44336 !important;stroke:#7f1d1d !important;stroke-width:3px !important;}
@@ -1178,7 +1178,7 @@ table.metrics-table th,table.metrics-table td{padding:.4rem .5rem;border-bottom:
     <div class="hl-legend">
         <span><i style="background:#f44336;box-shadow:0 0 0 2px #7f1d1d;"></i>Selected set</span>
         <span><i style="background:#ffce44;"></i>Clicked node</span>
-        <span><i style="background:#ff8f00;"></i>Neighbours</span>
+        <span><i style="background:#ff8f00;"></i>Neighbors</span>
     </div>
     <p class="kp-readout">Click empty space to clear all highlights.</p>
 </div>
@@ -1336,7 +1336,7 @@ function showNodeInfo(d){
     });
 }
 
-// Empty-space click drops everything: the clicked node, its neighbours and
+// Empty-space click drops everything: the clicked node, its neighbors and
 // the highlighted set. Picking a metric again brings a set back.
 svg.on("click", function(){ clearClickHighlight(); clearSetHighlight(); });
 

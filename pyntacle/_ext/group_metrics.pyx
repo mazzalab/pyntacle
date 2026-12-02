@@ -12,7 +12,7 @@ cdef double get_group_degree(utils.CSR* g, char* in_K, int* notK_indices, int k,
 
     Each non-group node counts once, however many group members it touches.
     `in_K` is the membership mask the caller has refreshed for this candidate
-    set; a non-group node counts as soon as one of its CSR neighbours is in it.
+    set; a non-group node counts as soon as one of its CSR neighbors is in it.
     """
     cdef int i, e, notK_node
     cdef double gDegree = 0.

@@ -42,7 +42,7 @@ def test_median_of_ratios_matches_hand_computation():
     sf = normalize.median_of_ratios_size_factors(counts)
     # g1, g2 geometric means sqrt(200), sqrt(800); g3 enters with s2 only (ratio 1)
     assert np.allclose(sf.values, [1 / np.sqrt(2), np.sqrt(2)])
-    log_norm, _ = normalize.log_normalise(counts)
+    log_norm, _ = normalize.log_normalize(counts)
     assert np.isclose(log_norm.loc["g1", "s1"], np.log2(10 * np.sqrt(2) + 1))
 
 

@@ -2,7 +2,7 @@
 
 Both engines are shipped and both are reachable from the CLI, so a divergence is
 a silently wrong published number. The Python engine is the reference: it is the
-historical behaviour.
+historical behavior.
 """
 import math
 

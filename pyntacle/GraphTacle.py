@@ -246,7 +246,7 @@ class Graphtacle(ig.Graph, ig.GraphBase):
         """Draw the network with the node sets highlighted and save it to `path`.
 
         `sets` is a list of (label, nodes). One set is drawn in yellow with no
-        legend. Several sets each get a colour and a legend entry; a node in m
+        legend. Several sets each get a color and a legend entry; a node in m
         sets is drawn as m concentric discs, the first set's the largest.
         """
         layout = self.layout('kk')
@@ -290,7 +290,7 @@ class Graphtacle(ig.Graph, ig.GraphBase):
         return path
 
     def plot_set(self, filename1, filename2, g1_names, g2_names, path):
-        """Draw a union with the nodes of each input network coloured and save it to `path`."""
+        """Draw a union with the nodes of each input network colored and save it to `path`."""
 
         coord = np.array(self.layout('kk'))
         lines = np.moveaxis(coord[np.array(self.get_edgelist())], 0, -1)
@@ -553,11 +553,11 @@ class Graphtacle(ig.Graph, ig.GraphBase):
 
         weights = self.es["weight"] if "weight" in self.es.attributes() else [1.0] * self.ecount()
         # a zero weight is not an edge, as in the compiled kernels
-        neighbours = [[] for _ in range(n)]
+        neighbors = [[] for _ in range(n)]
         for (u, v), w in zip(self.get_edgelist(), weights):
             if w != 0:
-                neighbours[u].append((v, float(w)))
-                neighbours[v].append((u, float(w)))
+                neighbors[u].append((v, float(w)))
+                neighbors[v].append((u, float(w)))
 
         total = 0.0
         for src in range(n):
@@ -573,7 +573,7 @@ class Graphtacle(ig.Graph, ig.GraphBase):
                     continue
                 # equal path lengths agree to rounding, not to the bit
                 tol = 1e-10 * max(1.0, dist[v])
-                for u, w in neighbours[v]:
+                for u, w in neighbors[v]:
                     if abs(dist[u] + w - dist[v]) <= tol:
                         sigma[v] += sigma[u]
                         avoid[v] += avoid[u]

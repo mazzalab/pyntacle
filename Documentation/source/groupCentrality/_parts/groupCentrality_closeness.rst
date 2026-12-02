@@ -28,5 +28,5 @@ Implementation notes:
 * Pyntacle computes :math:`d(u,C)` for each non-group node :math:`u` and sums these distances.
 * Unreachable distances (disconnected cases) are ignored when building the set of distances to aggregate.
 * The factor :math:`r/(N-k)` charges a set for the nodes it cannot reach. Without it, a set
-  inside a small component would score above a set at the centre of the largest one.
+  inside a small component would score above a set at the center of the largest one.
 * If the group reaches no other node, the function returns ``0.0`` (and prints a warning).

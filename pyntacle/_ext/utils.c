@@ -17687,13 +17687,13 @@ static struct __pyx_t_8pyntacle_4_ext_5utils_CSR *__pyx_f_8pyntacle_4_ext_5utils
  *         pos += deg[i]
  *     g.indptr[n] = pos             # <<<<<<<<<<<<<<
  * 
- *     # Third pass: scatter neighbours using a moving cursor per row.
+ *     # Third pass: scatter neighbors using a moving cursor per row.
 */
   (__pyx_v_g->indptr[__pyx_v_n]) = __pyx_v_pos;
 
   /* "pyntacle/_ext/utils.pyx":179
  * 
- *     # Third pass: scatter neighbours using a moving cursor per row.
+ *     # Third pass: scatter neighbors using a moving cursor per row.
  *     cdef int* cursor = <int*> malloc(n * sizeof(int))             # <<<<<<<<<<<<<<
  *     if cursor == NULL:
  *         free(deg)
@@ -17701,7 +17701,7 @@ static struct __pyx_t_8pyntacle_4_ext_5utils_CSR *__pyx_f_8pyntacle_4_ext_5utils
   __pyx_v_cursor = ((int *)malloc((__pyx_v_n * (sizeof(int)))));
 
   /* "pyntacle/_ext/utils.pyx":180
- *     # Third pass: scatter neighbours using a moving cursor per row.
+ *     # Third pass: scatter neighbors using a moving cursor per row.
  *     cdef int* cursor = <int*> malloc(n * sizeof(int))
  *     if cursor == NULL:             # <<<<<<<<<<<<<<
  *         free(deg)
@@ -17739,7 +17739,7 @@ static struct __pyx_t_8pyntacle_4_ext_5utils_CSR *__pyx_f_8pyntacle_4_ext_5utils
     goto __pyx_L0;
 
     /* "pyntacle/_ext/utils.pyx":180
- *     # Third pass: scatter neighbours using a moving cursor per row.
+ *     # Third pass: scatter neighbors using a moving cursor per row.
  *     cdef int* cursor = <int*> malloc(n * sizeof(int))
  *     if cursor == NULL:             # <<<<<<<<<<<<<<
  *         free(deg)

@@ -27,7 +27,7 @@ MAIN = os.path.join(REPO_ROOT, "pyntacle", "main.py")
 
 # ---------- weight_views ------------------------------------------------------
 
-def test_distance_type_is_the_old_behaviour():
+def test_distance_type_is_the_old_behavior():
     v = weight_views([2.0, 0.5, 4.0], "distance", "inverse")
     assert v["distance"] == [2.0, 0.5, 4.0]
     assert v["affinity"] == [0.5, 2.0, 0.25]
@@ -180,7 +180,7 @@ def test_affinity_input_equals_the_same_graph_given_as_distances(tmp_path):
 
 
 def test_affinity_metrics_read_strength_not_distance(tmp_path):
-    # a star whose centre is tied strongly to leaf S and weakly to the rest:
+    # a star whose center is tied strongly to leaf S and weakly to the rest:
     # under affinity S must be the top leaf for PageRank, under the same numbers
     # read as distances it must be the bottom one
     rows = [("C", "S", 0.95)] + [("C", f"L{i}", 0.05) for i in range(5)]
@@ -214,6 +214,40 @@ def test_report_header_states_the_weight_semantics(tmp_path):
     _, res = _local(tmp_path, path, "-wt", "affinity", "-dt", "neglog")
     report = open(tmp_path / "out_wt_affinity_dt_neglog" / "report_hdr_local.tsv").read()
     assert "Edge weights\taffinity, distance = -ln(w)" in report
+
+
+# a directed network with one reciprocal pair (A->B, B->A)
+DIRECTED = [("A", "B", 0.9), ("B", "A", 0.3), ("A", "C", 0.2), ("B", "C", 0.5), ("C", "D", 0.8), ("D", "A", 0.4)]
+
+
+def _expected_clustering(pairs, strengths=None):
+    und = ig.Graph.TupleList(pairs, directed=False)
+    if strengths is not None:
+        und.es["s"] = strengths
+    values = und.transitivity_local_undirected(weights="s" if strengths else None, mode="zero")
+    return pd.Series(values, index=und.vs["name"]).round(3)   # reports hold 3 decimals
+
+
+def test_directed_local_joins_reciprocal_edges_for_the_weighted_clustering(tmp_path):
+    # Barrat's clustering refuses parallel edges: the reciprocal pair becomes
+    # one A-B tie of summed strength (0.9 + 0.3), as in communities
+    path = _write(tmp_path, "dir_w.txt", DIRECTED)
+    table, _ = _local(tmp_path, path, "-d", "-wt", "affinity")
+    expected = _expected_clustering([("A", "B"), ("A", "C"), ("B", "C"), ("C", "D"), ("A", "D")],
+                                    [1.2, 0.2, 0.5, 0.8, 0.4])
+    pd.testing.assert_series_equal(table["Clustering Coefficient"].sort_index(), expected.sort_index(),
+                                   check_names=False)
+
+
+def test_directed_unweighted_local_runs_with_reciprocal_edges(tmp_path):
+    path = tmp_path / "dir_u.txt"
+    path.write_text("N1\tN2\n" + "".join(f"{u}\t{v}\n" for u, v, _ in DIRECTED))
+    res = run_cli("local", "-i", str(path), "-t", "edgelist", "-d", "-o", str(tmp_path), "--no-plot")
+    assert res.returncode == 0, res.stdout[-1500:] + res.stderr[-1500:]
+    table = _table(str(tmp_path / "report_dir_u_local.tsv"), "Node Name").set_index("Node Name")
+    expected = _expected_clustering([("A", "B"), ("A", "C"), ("B", "C"), ("C", "D"), ("A", "D")])
+    pd.testing.assert_series_equal(table["Clustering Coefficient"].sort_index(), expected.sort_index(),
+                                   check_names=False)
 
 
 def test_convert_keeps_negative_weights(tmp_path):

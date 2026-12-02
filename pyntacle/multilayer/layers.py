@@ -42,7 +42,7 @@ class Multilayer:
             self.A.append(M)
         for name, e in zip(self.layer_names, self.edges):
             if len(e) == 0:
-                raise ValueError(f"layer {name} has no edges: there is nothing to analyse")
+                raise ValueError(f"layer {name} has no edges: there is nothing to analyze")
 
     @classmethod
     def from_graphs(cls, graphs, layer_names):
@@ -61,7 +61,7 @@ class Multilayer:
         weighted = False
         for l, g in enumerate(graphs):
             if g.is_directed():
-                raise ValueError("multilayer analyses undirected layers only")
+                raise ValueError("multilayer analyzes undirected layers only")
             own = [index[str(v)] for v in g.vs["name"]]
             present[l, own] = True
             el = g.get_edgelist()
@@ -93,19 +93,19 @@ class Multilayer:
         """Largest eigenvalue of each layer's affinity matrix."""
         return [float(np.linalg.eigvalsh(M)[-1]) for M in self.A]
 
-    def blocks(self, normalise="none"):
-        """Layer matrices as coupled: divided by their largest eigenvalue with normalise='lmax'."""
-        if normalise == "lmax":
+    def blocks(self, normalize="none"):
+        """Layer matrices as coupled: divided by their largest eigenvalue with normalize='lmax'."""
+        if normalize == "lmax":
             return [M / lm if lm > 0 else M for M, lm in zip(self.A, self.lmax())]
-        if normalise != "none":
-            raise ValueError(f"unknown normalisation {normalise!r}: use none or lmax")
+        if normalize != "none":
+            raise ValueError(f"unknown normalization {normalize!r}: use none or lmax")
         return list(self.A)
 
-    def supra(self, omega, normalise="none"):
+    def supra(self, omega, normalize="none"):
         """Supra-adjacency: layer blocks on the diagonal, omega between the replicas of a node."""
         n, L = self.n, self.L
         S = np.zeros((L * n, L * n))
-        for l, M in enumerate(self.blocks(normalise)):
+        for l, M in enumerate(self.blocks(normalize)):
             S[l * n:(l + 1) * n, l * n:(l + 1) * n] = M
         S += np.kron(np.ones((L, L)) - np.eye(L), np.eye(n)) * omega
         return S

@@ -1,7 +1,7 @@
 """Tests for percolation.py.
 
 Memory stays O(n + m): thresholds and open-edge flags are per-edge arrays,
-neighbours are built from the edge list, and the per-step state history is
+neighbors are built from the edge list, and the per-step state history is
 not stored (only counts and an optional snapshot).
 """
 import gc

@@ -2,13 +2,14 @@
 
 <p align="center">
   <img src="Documentation/source/_static/pyntacle_workflow.png" width="900"
-       alt="Pyntacle workflow: network files or omics profiles are read into the Graphtacle object, analysed by the commands and written as TSV reports, figures and interactive HTML">
+       alt="Pyntacle workflow: network files or omics profiles are read into the Graphtacle object, analyzed by the commands and written as TSV reports, figures and interactive HTML">
 </p>
 
 Pyntacle is a command-line toolkit for network analysis. It finds the groups
 of nodes that matter most in a network — key players and central groups — and
 computes local, global and mesoscale metrics, communities and percolation
-dynamics. The `omics` command builds the networks themselves from raw
+dynamics, on a single network or on a multilayer network whose layers share
+the same nodes. The `omics` command builds the networks themselves from raw
 transcriptomics or microbiome data. The compute-heavy searches run in
 parallel, compiled code.
 
@@ -22,7 +23,8 @@ parallel, compiled code.
 | `mesoscale` | topological overlap (GTOM) and topological importance |
 | `communities` | fastgreedy, infomap, leading eigenvector, random walk, percolation |
 | `percolation` | spreading dynamics with per-edge thresholds, with an interactive report |
-| `omics` | association networks (partial correlations) from RNA-seq counts or microbiome abundances |
+| `multilayer` | 2 or 3 layers on the same nodes: layer comparison and the coupling ω\* above which they behave as one network, versatility, key players on the multilayer distance, multilayer communities (Mucha et al. 2010), percolation |
+| `omics` | association networks (partial correlations) from RNA-seq counts or microbiome abundances; samples scored with a published TOPOSCORE microbiome signature (Derosa et al. 2024), with a network of the samples colored by class, with `metagenomics --method toposcore --signature FILE` |
 | `set`, `convert`, `extract`, `generate` | set operations between networks, format conversion, components, random graphs |
 
 Edge weights can be declared as distances, affinities or signed associations:
