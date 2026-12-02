@@ -16,6 +16,6 @@ def median_of_ratios_size_factors(counts):
     return np.exp(ratios.median(axis=0))
 
 
-def log_normalise(counts):
+def log_normalize(counts):
     sf = median_of_ratios_size_factors(counts)
     return np.log2(counts.div(sf, axis=1) + 1.0), sf

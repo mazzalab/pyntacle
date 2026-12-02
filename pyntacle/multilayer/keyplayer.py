@@ -3,7 +3,7 @@ distance fragmentation dF (Borgatti 2006, Comput Math Organ Theory 12:21,
 doi:10.1007/s10588-006-7084-x) computed on the physical distance d_c.
 
 Removing a node removes all of its replicas. The score of a set is the dF of the
-nodes left; the finder maximises it.
+nodes left; the finder maximizes it.
 """
 import itertools
 import math

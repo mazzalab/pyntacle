@@ -41,7 +41,7 @@ def test_supra_blocks_and_coupling():
     assert S[0, 1] == 1 and S[0, 2] == 0.7 and S[1, 5] == 0.7 and S[0, 3] == 0
 
 
-def test_lmax_normalisation():
+def test_lmax_normalization():
     g1 = graph(["a", "b", "c"], [(0, 1), (1, 2), (0, 2)])   # triangle, lmax 2
     g2 = graph(["a", "b"], [(0, 1)])                          # lmax 1
     ml = Multilayer.from_graphs([g1, g2], ["X", "Y"])

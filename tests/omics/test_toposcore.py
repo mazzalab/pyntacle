@@ -1,9 +1,10 @@
-"""TOPOSCORE (pyntacle omics metagenomics --method toposcore).
+"""TOPOSCORE (pyntacle omics metagenomics --method toposcore --signature FILE).
 
-Each step is checked against its definition in Derosa et al. 2024 (Cell
-187:3373-3389) or against the library that implements the statistic; the
-pipeline is checked end to end on abundances with two planted
-species-interacting groups and a survival outcome that depends on them.
+Pyntacle scores samples with a published signature. Each step is checked
+against its definition in Derosa et al. 2024 (Cell 187:3373-3389) or against
+the library that implements the statistic; the scoring is checked end to end
+on abundances with two planted species-interacting groups, scored with their
+true signature, and a survival outcome that depends on them.
 """
 import os
 import subprocess
@@ -15,8 +16,6 @@ import pytest
 
 pytest.importorskip("sklearn")
 pytest.importorskip("statsmodels")
-
-from scipy.stats import fisher_exact
 
 from pyntacle.omics.metagenomics import toposcore as tp
 from pyntacle.omics.provenance import Provenance
@@ -55,83 +54,11 @@ def survival(meta, landmark=12.0):
 
 
 # ---------------------------------------------------------------- steps
-def test_dichotomise_is_above_median_or_presence():
-    rel = pd.DataFrame({"a": [0.1, 0.2, 0.3, 0.4], "b": [0, 0, 0, 0.5]})
-    high, coding = tp.dichotomise(rel)
-    assert high["a"].tolist() == [False, False, True, True]          # median 0.25
-    assert high["b"].tolist() == [False, False, False, True]         # median 0: present vs absent
-    assert coding.to_dict() == {"a": "median", "b": "presence"}
-
-
 def test_taxon_names_match_across_conventions():
     feats = ["s__Akkermansia_muciniphila", "s__Bacteroides_caccae", "g__Blautia"]
     found = tp.match_taxa(["Akkermansia muciniphila", "s__Bacteroides_caccae", "Alistipes senegalensis"], feats)
     assert found == {"Akkermansia muciniphila": "s__Akkermansia_muciniphila",
                      "s__Bacteroides_caccae": "s__Bacteroides_caccae"}
-
-
-def test_cox_screen_matches_statsmodels_and_classifies_by_band():
-    from statsmodels.duration.hazard_regression import PHReg
-    X, meta = planted()
-    high, _ = tp.dichotomise(tp._shares(X))
-    out = tp.screen(high, survival(meta))
-    fit = PHReg(meta["os"].values, high[["Risk_0"]].astype(float).values,
-                status=meta["dead"].values, ties="efron").fit()
-    assert out.loc["Risk_0", "effect"] == pytest.approx(np.exp(fit.params[0]))
-    assert out.loc["Risk_0", "p_value"] == pytest.approx(fit.pvalues[0])
-    assert (out.loc[[f"Risk_{i}" for i in range(8)], "direction"] == "risk").all()
-    assert (out.loc[[f"Prot_{i}" for i in range(8)], "direction"] == "protective").all()
-    band = out["effect"].between(0.80, 1.25, inclusive="neither")
-    assert (out.loc[band, "direction"] == "neutral").all()
-
-
-def test_group_screen_is_fisher_on_the_two_groups():
-    X, meta = planted()
-    high, _ = tp.dichotomise(tp._shares(X))
-    bad = meta["resp"] == "NR"
-    out = tp.screen(high, tp.Outcome("groups", unfavourable=bad, groups=("NR", "R")))
-    x = high["Risk_0"].values
-    t = [[np.sum(x & bad), np.sum(x & ~bad)], [np.sum(~x & bad), np.sum(~x & ~bad)]]
-    odds, p = fisher_exact(t)
-    assert out.loc["Risk_0", ["effect", "p_value"]].tolist() == pytest.approx([odds, p])
-    assert out.loc["Risk_0", "direction"] == "risk" and out.loc["Prot_0", "direction"] == "protective"
-
-
-def test_cooccurrence_score_and_bonferroni():
-    present = pd.DataFrame({"a": [1, 1, 1, 1, 0, 0, 0, 0] * 5, "b": [1, 1, 1, 1, 0, 0, 0, 0] * 5,
-                            "c": [0, 0, 0, 0, 1, 1, 1, 1] * 5, "d": [1, 0] * 20}).astype(bool)
-    edges, m, floored = tp.cooccurrence(present)
-    assert m == 6 and floored == 0
-    e = {(s, t): w for s, t, w in zip(edges["source"], edges["target"], edges["score"])}
-    _, p = fisher_exact([[20, 0], [0, 20]])
-    assert e[("a", "b")] == pytest.approx(-np.log10(p)) and e[("a", "c")] == pytest.approx(np.log10(p))
-    assert not any("d" in k for k in e)                          # independent of the others
-    assert (edges["p_bonferroni"] == np.minimum(edges["p_value"] * m, 1)).all()
-
-
-def test_ward_clusters_split_two_guilds_and_are_numbered_in_dendrogram_order():
-    rows = []
-    for g in ("x", "y"):
-        members = [g + str(i) for i in range(4)]
-        rows += [(a, b, 5.0) for i, a in enumerate(members) for b in members[i + 1:]]
-    rows += [("x0", "y0", -5.0), ("x1", "y1", -5.0)]
-    edges = pd.DataFrame(rows, columns=["source", "target", "score"])
-    cl, k = tp.ward_clusters(edges, 2)
-    assert k == 2 and cl.nunique() == 2
-    assert cl[[f"x{i}" for i in range(4)]].nunique() == 1 and cl["x0"] != cl["y0"]
-    shuffled, _ = tp.ward_clusters(edges.sample(frac=1, random_state=3), 2)
-    assert shuffled.equals(cl)
-
-
-def test_signatures_follow_purity():
-    clusters = pd.Series(["C1"] * 10 + ["C2"] * 4, index=[f"t{i}" for i in range(14)])
-    direction = ["risk"] * 9 + ["protective"] + ["protective"] * 3 + ["risk"]
-    screened = pd.DataFrame({"direction": direction}, index=clusters.index)
-    table, sig = tp.assign_signatures(clusters, screened, purity=0.90)
-    assert table.loc["C1", "signature"] == "SIG1" and table.loc["C2", "signature"] == ""
-    assert set(sig) == {"SIG1"} and len(sig) == 10
-    table, _ = tp.assign_signatures(clusters, screened, purity=0.75)
-    assert table.loc["C2", "signature"] == "SIG2"
 
 
 def test_s_score_is_the_paper_formula():
@@ -142,16 +69,6 @@ def test_s_score_is_the_paper_formula():
     assert s["S"].tolist() == pytest.approx([0.0, (2 / 3 - 1 / 2 + 1) / 2, 1.0])
     # a signature taxon missing from the table counts as absent
     assert tp.s_score(rel.drop(columns="p3"), sig)["S"]["all_sig2"] == pytest.approx((2 / 3 + 1) / 2)
-
-
-def test_youden_takes_the_two_highest_local_maxima():
-    S = pd.Series([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
-    y = pd.Series([1, 1, 0, 1, 1, 0, 0, 0])
-    curve, cut = tp.youden(S, y)
-    J = curve.set_index("threshold")["youden"]
-    assert J[0.2] == pytest.approx(0.5) and J[0.5] == pytest.approx(0.75)
-    assert cut == (0.2, 0.5) and curve["local_max"].sum() == 2
-    assert tp.youden(S, pd.Series([1.0] * 8))[1] is None          # a single class: no cut-off
 
 
 def test_classify_zones_and_akkermansia_rule():
@@ -171,35 +88,64 @@ def test_auc_is_the_roc_area_of_s():
     assert tp.auc(S, y) == pytest.approx(roc_auc_score(y, -S))
 
 
-# ---------------------------------------------------------------- pipeline
-def test_build_recovers_the_planted_signatures():
+# ---------------------------------------------------------------- scoring
+TRUE_SIGNATURE = pd.Series(["SIG1"] * 8 + ["SIG2"] * 8,
+                           index=[f"Risk_{i}" for i in range(8)] + [f"Prot_{i}" for i in range(8)])
+
+
+def test_score_uses_the_paper_cutoffs_by_default():
     X, meta = planted()
     prov = Provenance("metagenomics")
-    res = tp.build(X, survival(meta), prov=prov, user_set=frozenset({"purity"}))
-    sig = res["signature"]
-    assert set(sig.index[sig == "SIG1"]) == {f"Risk_{i}" for i in range(8)}
-    assert set(sig.index[sig == "SIG2"]) == {f"Prot_{i}" for i in range(8)}
-    assert "Akkermansia_muciniphila" not in res["filter"].index          # excluded, as in the paper
-    kinds = {v["name"]: v["kind"] for v in prov.values}
-    assert kinds["purity"] == "user" and kinds["hr_band"] == "default" and kinds["cutoffs"] == "data-driven"
-    sc = res["scores"]
+    sc = tp.score(X, TRUE_SIGNATURE, prov=prov, outcome=survival(meta))["scores"]
+    rec = {v["name"]: v for v in prov.values}
+    assert rec["cutoffs"]["value"] == "0.5351,0.7911" and rec["cutoffs"]["kind"] == "default"
     assert sc["S"].between(0, 1).all() and set(sc["toposcore"]) <= {"SIG1+", "SIG2+"}
-    assert tp.auc(sc["S"], sc["endpoint"]) > 0.65
+    assert tp.auc(sc["S"], sc["endpoint"]) > 0.65 and rec["auc_S"]["value"] > 0.65
 
 
-def test_score_with_a_built_signature_reproduces_the_build():
-    X, meta = planted()
-    built = tp.build(X, survival(meta), prov=Provenance("metagenomics"), cutoffs=(0.4, 0.6))
-    again = tp.score(X, built["signature"], (0.4, 0.6), prov=Provenance("metagenomics"))["scores"]
-    pd.testing.assert_series_equal(built["scores"]["S"], again["S"])
-    assert (built["scores"]["toposcore"] == again["toposcore"]).all()
-
-
-def test_build_without_signature_reports_and_stops_before_the_score():
+def test_score_with_given_cutoffs_records_them_as_user():
     X, meta = planted()
     prov = Provenance("metagenomics")
-    res = tp.build(X, survival(meta), prov=prov, purity=1.0, n_clusters=1)
-    assert "scores" not in res and any("--purity" in w for w in prov.warnings)
+    sc = tp.score(X, TRUE_SIGNATURE, (0.4, 0.6), prov=prov, user_set=frozenset({"cutoffs"}))["scores"]
+    rec = {v["name"]: v for v in prov.values}
+    assert rec["cutoffs"]["value"] == "0.4000,0.6000" and rec["cutoffs"]["kind"] == "user"
+    assert "endpoint" not in sc.columns                       # no outcome: scores only
+
+
+def test_sample_network_is_the_union_of_the_nearest_neighbors_by_aitchison_distance():
+    # brute force on a small table: closure, multiplicative replacement, CLR, Euclidean distance
+    from pyntacle.omics.metagenomics import coda
+    X, _ = planted(n=40, seed=3)
+    rel = tp._shares(X)
+    prov = Provenance("metagenomics")
+    edges = tp.sample_network(rel, prov, prevalence=0.15, knn=3)
+    taxa = rel.columns[(rel > 0).mean() >= 0.15]
+    Z = coda.coda_transform(rel[taxa]).values
+    D = np.sqrt(((Z[:, None] - Z[None]) ** 2).sum(-1))
+    np.fill_diagonal(D, np.inf)
+    names = list(rel.index)
+    expected = {tuple(sorted((names[i], names[j]))) for i in range(len(names)) for j in np.argsort(D[i])[:3]}
+    assert {tuple(sorted(p)) for p in zip(edges["source"], edges["target"])} == expected
+    dist = {tuple(sorted((names[i], names[j]))): D[i, j] for i in range(len(names)) for j in range(len(names))}
+    assert np.allclose(edges["distance"], [dist[tuple(sorted(p))] for p in zip(edges["source"], edges["target"])])
+    w = 1 / (1 + edges["distance"])
+    assert np.allclose(edges["weight"], (w - w.min()) / (w.max() - w.min()) * 0.9 + 0.1)
+    rec = {v["name"]: v for v in prov.values}
+    assert rec["knn"]["value"] == 3 and rec["n_taxa"]["value"] == len(taxa)
+
+
+def test_sample_network_leaves_out_samples_without_network_taxa_and_lowers_k():
+    rel = pd.DataFrame({"a": [1, 0, 1, 1], "b": [0, 0, 1, 1], "c": [0, 1, 0, 0]}, index=list("wxyz"), dtype=float)
+    prov = Provenance("metagenomics")
+    edges = tp.sample_network(rel, prov, prevalence=0.5, knn=5)       # c is below 50%: x carries no taxon
+    assert set(edges["source"]) | set(edges["target"]) == {"w", "y", "z"}
+    assert any("left out of the network" in w for w in prov.warnings)
+    assert any("--knn 5 lowered to 2" in w for w in prov.warnings)
+
+
+def test_the_module_builds_no_signature():
+    for name in ("build", "screen", "cooccurrence", "ward_clusters", "assign_signatures", "youden"):
+        assert not hasattr(tp, name), name
 
 
 # ---------------------------------------------------------------- command line
@@ -209,6 +155,7 @@ def _files(tmp_path):
     X.index.name = "clade_name"
     X.to_csv(tmp_path / "ab.tsv", sep="\t")
     meta.to_csv(tmp_path / "meta.tsv", sep="\t")
+    TRUE_SIGNATURE.rename("signature").to_csv(tmp_path / "sig.tsv", sep="\t", index_label="taxon")
 
 
 def _run(*args):
@@ -216,32 +163,30 @@ def _run(*args):
                           capture_output=True, text=True)
 
 
-def test_cli_builds_then_scores_with_the_signature(tmp_path):
+def test_cli_scores_with_the_signature(tmp_path):
     _files(tmp_path)
-    ab, meta, out = str(tmp_path / "ab.tsv"), str(tmp_path / "meta.tsv"), tmp_path / "out"
-    r = _run("-i", ab, "-m", meta, "--time", "os", "--event", "dead", "--rank", "species", "-o", str(out))
+    ab, sig, out = str(tmp_path / "ab.tsv"), str(tmp_path / "sig.tsv"), tmp_path / "out"
+    r = _run("-i", ab, "--signature", sig, "--rank", "species", "-o", str(out))
     assert r.returncode == 0, r.stderr + r.stdout
-    for f in ("filter", "clusters", "signature", "cutoffs", "scores"):
-        assert (out / f"ab_toposcore_{f}.tsv").exists(), f
-    assert (out / "ab_toposcore.tsv").exists() and (out / "ab_toposcore.graphml").exists()
-    assert "HR" in pd.read_csv(out / "ab_toposcore_filter.tsv", sep="\t").columns
+    assert sorted(os.listdir(out)) == ["ab_report.json", "ab_report.tsv", "ab_toposcore_samples.graphml",
+                                       "ab_toposcore_samples.png", "ab_toposcore_samples.svg",
+                                       "ab_toposcore_samples.tsv", "ab_toposcore_scores.tsv"]
     report = pd.read_csv(out / "ab_report.tsv", sep="\t").set_index("name")
-    low, high = map(float, report.loc["cutoffs", "value"].split(","))
-    r = _run("-i", ab, "--signature", str(out / "ab_toposcore_signature.tsv"), "--cutoffs", f"{low},{high}",
-             "--rank", "species", "-o", str(tmp_path / "scored"))
-    assert r.returncode == 0, r.stderr + r.stdout
-    a = pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
-    b = pd.read_csv(tmp_path / "scored" / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
-    assert np.allclose(a["S"], b["S"]) and (a["toposcore"] == b["toposcore"]).all()
+    assert report.loc["cutoffs", "value"] == "0.5351,0.7911" and report.loc["cutoffs", "kind"] == "default"
+    sc = pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
+    assert len(sc) == 240 and set(sc["toposcore"]) <= {"SIG1+", "SIG2+"}
 
 
-def test_cli_two_groups(tmp_path):
+@pytest.mark.parametrize("outcome", [["--time", "os", "--event", "dead"], ["--group-col", "resp", "--groups", "NR,R"]])
+def test_cli_adds_the_auc_of_s_with_an_outcome(tmp_path, outcome):
     _files(tmp_path)
-    r = _run("-i", str(tmp_path / "ab.tsv"), "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp",
-             "--groups", "NR,R", "--rank", "species", "-o", str(tmp_path / "o"))
+    out = tmp_path / "out"
+    r = _run("-i", str(tmp_path / "ab.tsv"), "--signature", str(tmp_path / "sig.tsv"), "-m", str(tmp_path / "meta.tsv"),
+             *outcome, "--rank", "species", "-o", str(out))
     assert r.returncode == 0, r.stderr + r.stdout
-    f = pd.read_csv(tmp_path / "o" / "ab_toposcore_filter.tsv", sep="\t", index_col=0)
-    assert "OR" in f.columns and f.loc["s__Risk_0", "direction"] == "risk"
+    report = pd.read_csv(out / "ab_report.tsv", sep="\t").set_index("name")
+    assert float(report.loc["auc_S", "value"]) > 0.65
+    assert "endpoint" in pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0).columns
 
 
 def test_glasso_is_unchanged_by_the_new_method(tmp_path):
@@ -256,22 +201,24 @@ def test_glasso_is_unchanged_by_the_new_method(tmp_path):
 
 
 @pytest.mark.parametrize("extra,message", [
-    ([], "builds a signature from an outcome"),
-    (["-m", "META", "--time", "os"], "--time and --event go together"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--group-col", "resp", "--groups", "NR,R"],
-     "two different outcomes"),
-    (["-m", "META", "--group-col", "resp"], "--groups UNFAVOURABLE,FAVOURABLE"),
-    (["-m", "META", "--group-col", "resp", "--groups", "NR,R", "--covariates", "age"], "need --time and --event"),
-    (["-m", "META", "--group-col", "resp", "--groups", "NR,R", "--landmark", "6"], "--landmark needs --time"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--n-sub", "5"], "only applies to --method glasso"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--seed", "1"], "only applies to --method glasso"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--prevalence", "auto"], "--prevalence auto applies"),
-    (["--signature", "SIG"], "--signature needs --cutoffs"),
-    (["--signature", "SIG", "--cutoffs", "0.4,0.6", "--clusters", "3"], "not to --signature"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--hr-band", "1.2,0.8"], "0 < LOW <= 1 <= HIGH"),
-    (["-m", "META", "--time", "os", "--event", "dead", "--cutoffs", "0.7,1.2"], "0 <= LOW <= HIGH <= 1"),
-    (["-m", "META", "--time", "os", "--event", "resp"], "must be 1/0 or True/False"),
-    (["-m", "META", "--group-col", "resp", "--groups", "NR,CR"], "--groups not found in column 'resp': CR"),
+    ([], "needs --signature FILE"),
+    (["-m", "META", "--time", "os"], "--signature FILE"),
+    (["--signature", "SIG", "-m", "META", "--time", "os"], "--time and --event go together"),
+    (["--signature", "SIG", "-m", "META", "--time", "os", "--event", "dead", "--group-col", "resp",
+      "--groups", "NR,R"], "two different outcomes"),
+    (["--signature", "SIG", "-m", "META", "--group-col", "resp"], "--groups UNFAVORABLE,FAVORABLE"),
+    (["--signature", "SIG", "-m", "META", "--group-col", "resp", "--groups", "NR,R", "--landmark", "6"],
+     "--landmark needs --time"),
+    (["--signature", "SIG", "--n-sub", "5"], "only applies to --method glasso"),
+    (["--signature", "SIG", "--seed", "1"], "only applies to --method glasso"),
+    (["--signature", "SIG", "--prevalence", "auto"], "--prevalence auto applies to --method glasso"),
+    (["--signature", "SIG", "-m", "META", "--covariates", "age"], "only applies to the networks"),
+    (["--signature", "SIG", "--save-stages"], "only applies to the networks"),
+    (["--signature", "SIG", "--cutoffs", "0.7,1.2"], "0 <= LOW <= HIGH <= 1"),
+    (["--signature", "SIG", "--hr-band", "0.8,1.25"], "unrecognized arguments: --hr-band"),
+    (["--signature", "SIG", "-m", "META", "--time", "os", "--event", "resp"], "must be 1/0 or True/False"),
+    (["--signature", "SIG", "-m", "META", "--group-col", "resp", "--groups", "NR,CR"],
+     "--groups not found in column 'resp': CR"),
 ])
 def test_cli_refuses_wrong_options(tmp_path, extra, message):
     _files(tmp_path)
@@ -281,9 +228,30 @@ def test_cli_refuses_wrong_options(tmp_path, extra, message):
     assert r.returncode != 0 and message in (r.stderr + r.stdout), r.stderr + r.stdout
 
 
+def test_cli_network_of_the_samples_carries_the_classes(tmp_path):
+    import igraph as ig
+    _files(tmp_path)
+    out = tmp_path / "out"
+    r = _run("-i", str(tmp_path / "ab.tsv"), "--signature", str(tmp_path / "sig.tsv"), "--rank", "species",
+             "--knn", "4", "--prevalence", "0.2", "-o", str(out))
+    assert r.returncode == 0, r.stderr + r.stdout
+    g = ig.Graph.Read_GraphML(str(out / "ab_toposcore_samples.graphml"))
+    sc = pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
+    assert g.vcount() == len(sc) and min(g.degree()) >= 4
+    assert dict(zip(g.vs["name"], g.vs["toposcore"])) == sc["toposcore"].to_dict()
+    report = pd.read_csv(out / "ab_report.tsv", sep="\t").set_index("name")
+    assert report.loc["knn", "kind"] == "user" and report.loc["prevalence", "kind"] == "user"
+    net = pd.read_csv(out / "ab_toposcore_samples.tsv", sep="\t")
+    assert list(net.columns) == ["N1", "N2", "Weight"] and net["Weight"].between(0.1, 1).all()
+
+
 def test_cli_toposcore_options_refused_with_glasso(tmp_path):
     _files(tmp_path)
     r = subprocess.run([sys.executable, MAIN, "omics", "metagenomics", "-i", str(tmp_path / "ab.tsv"),
-                        "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp", "--clusters", "3",
+                        "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp", "--cutoffs", "0.4,0.6",
                         "-o", str(tmp_path / "o")], capture_output=True, text=True)
-    assert r.returncode != 0 and "--clusters only applies to --method toposcore" in r.stderr + r.stdout
+    assert r.returncode != 0 and "--cutoffs only applies to --method toposcore" in r.stderr + r.stdout
+    r = subprocess.run([sys.executable, MAIN, "omics", "metagenomics", "-i", str(tmp_path / "ab.tsv"),
+                        "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp", "--knn", "3",
+                        "-o", str(tmp_path / "o")], capture_output=True, text=True)
+    assert r.returncode != 0 and "--knn only applies to --method toposcore" in r.stderr + r.stdout

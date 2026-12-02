@@ -2,7 +2,7 @@
 
 The descent stopped at the first swap that raised the score by no more than
 -tol (0.01 by default), so on any network where single swaps move a
-normalised score by less than that it returned the random starting set after
+normalized score by less than that it returned the random starting set after
 a handful of swaps. Each set it scored also rebuilt the network and all its
 distances, and -np was ignored.
 """
@@ -83,7 +83,7 @@ def test_descent_ends_at_a_local_optimum(weighted_er, metric):
             assert scorer(swapped, metric) <= score + 1e-12, (out, into)
 
 
-def test_descent_reaches_the_greedy_score_on_small_normalised_gains():
+def test_descent_reaches_the_greedy_score_on_small_normalized_gains():
     # dR moves by far less than 0.01 per swap here; the old rule stopped at the first gain
     random.seed(0)
     g = make_graphtacle(ig.Graph.Barabasi(400, 2), name="ba")

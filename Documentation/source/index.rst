@@ -36,7 +36,7 @@ identification, mesoscale analysis, and infection-percolation dynamics.
       :link: omics/omics
       :link-type: doc
 
-      Build tumour/normal networks from raw RNA-seq counts or microbiome
+      Build tumor/normal networks from raw RNA-seq counts or microbiome
       abundances with ``omics``, ready for every other command.
 
 .. grid:: 2

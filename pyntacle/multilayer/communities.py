@@ -1,5 +1,5 @@
-"""Multilayer communities by the generalised modularity of Mucha et al. 2010
-(Science 328:876, doi:10.1126/science.1184819), optimised by Louvain
+"""Multilayer communities by the generalized modularity of Mucha et al. 2010
+(Science 328:876, doi:10.1126/science.1184819), optimized by Louvain
 (Blondel et al. 2008, J Stat Mech P10008, doi:10.1088/1742-5468/2008/10/P10008).
 
 B = blockdiag(A_l - gamma k_l k_l^T / 2m_l) + omega between the replicas of a node;
@@ -13,14 +13,14 @@ import pandas as pd
 from pyntacle.multilayer.metrics import DENSE_LIMIT
 
 
-def modularity_matrix(ml, omega, gamma=1.0, normalise="none"):
+def modularity_matrix(ml, omega, gamma=1.0, normalize="none"):
     n, L = ml.n, ml.L
     if L * n > DENSE_LIMIT:
         raise ValueError(f"multilayer communities work on dense matrices: {L} layers x {n} nodes "
                          f"= {L * n} replicas, above the limit of {DENSE_LIMIT}")
     B = np.zeros((L * n, L * n))
     twomu = 0.0
-    for l, M in enumerate(ml.blocks(normalise)):
+    for l, M in enumerate(ml.blocks(normalize)):
         k = M.sum(1)
         m2 = k.sum()
         block = M.copy()
@@ -70,9 +70,9 @@ def _relabel_by_size(memb):
     return np.array([new[int(c)] for c in memb])
 
 
-def mucha(ml, omega, gamma=1.0, runs=20, seed=None, normalise="none"):
+def mucha(ml, omega, gamma=1.0, runs=20, seed=None, normalize="none"):
     """Best of `runs` Louvain runs. Communities are numbered from 1 by size."""
-    B, twomu = modularity_matrix(ml, omega, gamma, normalise)
+    B, twomu = modularity_matrix(ml, omega, gamma, normalize)
     base = 0 if seed is None else int(seed)
     best_q, best = -np.inf, None
     for r in range(runs):
@@ -87,10 +87,10 @@ def mucha(ml, omega, gamma=1.0, runs=20, seed=None, normalise="none"):
             "coherent": coherent}
 
 
-def omega_scan(ml, grid, gamma=1.0, runs=20, seed=None, normalise="none"):
+def omega_scan(ml, grid, gamma=1.0, runs=20, seed=None, normalize="none"):
     rows = []
     for om in grid:
-        r = mucha(ml, om, gamma, runs, seed, normalise)
+        r = mucha(ml, om, gamma, runs, seed, normalize)
         rows.append({"Omega": float(om), "Communities": r["n_communities"],
                      "Coherent nodes": float(r["coherent"].mean()), "Q": r["Q"]})
     return pd.DataFrame(rows)

@@ -22,7 +22,7 @@ def undirected_copy(grafo):
 	Communities are searched without edge directions. Dropping the direction
 	of reciprocal edges (A->B and B->A) leaves two parallel A-B edges, which
 	fastgreedy refuses. The pair becomes one edge whose strength is the sum of
-	the two, the symmetrised adjacency A + A^T. The other algorithms accepted
+	the two, the symmetrized adjacency A + A^T. The other algorithms accepted
 	the parallel edges, but walktrap does not read two parallel edges as one of
 	summed strength: below the cut of highest modularity its dendrogram can
 	differ from the one it built before. A network without parallel edges is

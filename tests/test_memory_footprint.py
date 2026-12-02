@@ -1,4 +1,4 @@
-"""The compiled kernels must not materialise a dense n x n adjacency.
+"""The compiled kernels must not materialize a dense n x n adjacency.
 
 The kernels build their CSR and their igraph view from an edge list, so the
 footprint has to track the number of edges, not n squared: a dense adjacency

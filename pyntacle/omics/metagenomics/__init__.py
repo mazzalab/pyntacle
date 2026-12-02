@@ -55,7 +55,7 @@ def run(X, labels, *, prov, meta=None, prevalence="auto", covariates=None,
             prov.warn("group {}: dropped all-zero sample(s) {}".format(g, dropped))
         Z = coda.coda_transform(sub)
         if covariates:
-            Z = cov.residualise(Z, cov.design_matrix(meta.loc[Z.index], covariates))
+            Z = cov.residualize(Z, cov.design_matrix(meta.loc[Z.index], covariates))
         fit = stars_glasso(Z, n_subsample=n_sub, beta=stars_beta, random_state=seed, max_iter=max_iter)
         final = fit["final"]
         note = "StARS, subsample size {}".format(fit["b"])

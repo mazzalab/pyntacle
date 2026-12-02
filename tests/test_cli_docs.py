@@ -62,8 +62,8 @@ def test_every_option_has_a_matching_row(command):
     documented = {s for key in rows for s in key}
     problems = []
     for action in parser._actions:
-        if isinstance(action, argparse._HelpAction):
-            continue
+        if isinstance(action, argparse._HelpAction) or action.help == argparse.SUPPRESS:
+            continue   # hidden aliases are not documented
         names = tuple(action.option_strings) or ("subcommand",)
         row = next((rows[k] for k in rows if set(names) & set(k)), None)
         if row is None:

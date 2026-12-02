@@ -2,7 +2,7 @@ Omics to networks
 =================
 
 The ``omics`` command (:doc:`../cli/omics/index`) builds association networks
-from raw omics data: one network per sample group (for example tumour and
+from raw omics data: one network per sample group (for example tumor and
 normal tissue), ready for every other Pyntacle analysis. This page describes
 what each pipeline does and why, with the reference behind each step.
 
@@ -12,10 +12,8 @@ stands for a direct dependence, not for one mediated by a third feature. The
 two pipelines differ in how they prepare the raw data for that estimate.
 
 The metagenomics pipeline has a second method, TOPOSCORE (``--method
-toposcore``, described under `TOPOSCORE`_), which does not estimate partial
-correlations: it builds one co-occurrence network of the taxa associated with
-a clinical outcome, derives two signatures from its clusters and scores every
-sample with them.
+toposcore``, described under `TOPOSCORE`_), which builds no network: it
+scores every sample with a published microbiome signature.
 
 .. contents::
    :local:
@@ -29,7 +27,7 @@ Input scale
 
 The pipeline expects raw counts. Public releases often use another scale:
 the UCSC Xena GDC hub (`Goldman et al. 2020`_), for example, distributes STAR
-gene counts as ``log2(count + 1)``. Library-size normalisation applied to log
+gene counts as ``log2(count + 1)``. Library-size normalization applied to log
 values gives wrong results without any error, so the scale is detected and
 log values are transformed back:
 
@@ -45,17 +43,17 @@ expected counts of RSEM.
 
 With ``--tcga``, the sample groups come from the TCGA barcodes instead of a
 metadata table. The sample type code in the fourth field of the barcode
-selects the group: by default 01 (primary solid tumour) is ``tumor`` and 11
+selects the group: by default 01 (primary solid tumor) is ``tumor`` and 11
 (solid tissue normal) is ``normal``, and every other type is left out and
 counted in the report. ``--tcga-types`` selects other codes, for example
 06 (metastatic) for melanoma or 03 (primary blood-derived cancer) for
-leukaemia. When a patient has several samples of the same type, one is kept,
+leukemia. When a patient has several samples of the same type, one is kept,
 from vial A if there is one.
 
-Normalisation
+Normalization
 ~~~~~~~~~~~~~
 
-Counts are normalised by median-of-ratios size factors (`Anders & Huber
+Counts are normalized by median-of-ratios size factors (`Anders & Huber
 2010`_; `Love et al. 2014`_) and transformed to ``log2(x + 1)``. Size factors
 are estimated on all groups together, so every group is on the same scale.
 Zeros are handled as in the case study: a gene's reference is the geometric
@@ -121,11 +119,11 @@ the requested FDR (0.001 by default).
 The null is independence of all genes, so the FDR bounds the edges between
 genes that are not associated at all. Shrinkage also mixes part of the
 marginal correlation into the partial correlation, so two genes that share a
-neighbour can pass the threshold without a direct link. In simulations with a
+neighbor can pass the threshold without a direct link. In simulations with a
 known sparse network this mattered only under strong shrinkage (intensity of
 0.5 or more, weak associations for the number of samples): such indirect
-edges then took the realised FDR above the nominal one. With the lower
-shrinkage of strongly associated data, the realised FDR stayed at or below
+edges then took the realized FDR above the nominal one. With the lower
+shrinkage of strongly associated data, the realized FDR stayed at or below
 the nominal level. The report gives the intensity of each group.
 
 Metagenomics
@@ -143,7 +141,7 @@ Taxonomic rank
 Profilers such as MetaPhlAn (`Blanco-Míguez et al. 2023`_) list every rank in
 one table, from kingdom to strain, and each rank sums the ranks below it. A
 network mixing ranks would link every genus to its own family, so a single
-rank is analysed: the one chosen with ``--rank``, or the only one present, as
+rank is analyzed: the one chosen with ``--rank``, or the only one present, as
 in a table collapsed to one level with QIIME 2 (`Bolyen et al. 2019`_).
 
 Taxon panel
@@ -161,7 +159,7 @@ threshold of the grid. A threshold given by hand is not checked against the
 sample size: when it leaves as many taxa as samples in the smallest group or
 more, the report warns, since the graphical lasso then tends to fail or stop
 before converging at small penalties (see `Network inference`_). When several
-taxonomic ranks are analysed, choose the threshold on one rank and pass it to
+taxonomic ranks are analyzed, choose the threshold on one rank and pass it to
 the others with ``--prevalence``.
 
 Compositional transform
@@ -175,7 +173,7 @@ In each group:
 3. zeros are replaced by multiplicative simple replacement
    (`Martín-Fernández et al. 2003`_) rather than by an additive pseudocount,
    which distorts the ratios between the other taxa (`Gloor et al. 2017`_);
-4. the values are transformed to centred log-ratio coordinates
+4. the values are transformed to centered log-ratio coordinates
    (`Aitchison 1982`_).
 
 Covariates given with ``--covariates`` are then regressed out of the
@@ -227,95 +225,31 @@ of such samples says little about how the two abundances vary together.
 TOPOSCORE
 ---------
 
-``omics metagenomics --method toposcore`` implements TOPOSCORE (`Derosa et al.
-2024`_), a score of the gut microbiome built from the topology of a
-co-occurrence network. It builds one network for all samples: its nodes are
-the taxa associated with an outcome, its edges record which of them occur
-together and which exclude each other. Clusters of that network whose taxa
-share the direction of the association form two species-interacting groups
-(SIGs): SIG1, associated with the unfavourable outcome, and SIG2, with the
-favourable one. Every sample is then scored by the SIG members it carries.
+``omics metagenomics --method toposcore --signature FILE`` scores the gut
+microbiome of every sample with a published TOPOSCORE signature (`Derosa et
+al. 2024`_). In the paper, the signature comes from the topology of a
+co-occurrence network of the taxa associated with overall survival in a
+discovery cohort: two species-interacting groups (SIGs), SIG1 (37 species),
+associated with the unfavorable outcome, and SIG2 (45 species), with the
+favorable one. Pyntacle does not build signatures: it scores samples with an
+existing one, as the authors' application does with the published signature.
+Nothing is estimated, and no metadata is needed.
 
-Every default is the value of the paper. The choices the paper leaves open,
-and the rule Pyntacle uses for each, are listed under `What Pyntacle
-decides`_; the report marks every value as ``default`` or ``user``, so a run
-that changes one of the paper's values says so.
+Every default is the value of the paper; the report marks every value as
+``default`` or ``user``, so a run that changes one of the paper's values says
+so.
 
-Outcome
-~~~~~~~
+Signature
+~~~~~~~~~
 
-The paper screens taxa against overall survival. ``--time`` and ``--event``
-give that outcome. ``--landmark`` (12, in the unit of ``--time``: the paper's
-12 months) turns it into the binary endpoint of the cut-offs: an event before
-the landmark is unfavourable, a follow-up that reaches it is favourable.
-
-Two groups (``--group-col`` with ``--groups``, the unfavourable group first,
-for example non-responders and responders) replace survival with a binary
-outcome: the screen uses Fisher's exact test instead of the Cox model, and the
-endpoint is the group.
-
-Screen
-~~~~~~
-
+``--signature`` reads a table whose first column names the taxa and whose
+``signature`` column gives SIG1 or SIG2 for each. Names are matched to the
+features of ``-i`` without the rank prefix and with underscores read as
+spaces, so ``s__Akkermansia_muciniphila`` and ``Akkermansia muciniphila`` are
+the same taxon. A signature taxon missing from the table counts as absent from
+every sample, which lowers or raises *S*; the report names such taxa.
 Abundances are read as shares of each sample's total, so counts, fractions
-and percentages give the same result. The STAR Methods restrict the
-metagenomic analyses to species with a prevalence of at least 2.5%;
-``--prevalence`` (0.025) applies that threshold before the screen. The paper
-keeps three species out of the screen, Akkermansia muciniphila, whose
-association with prognosis is not monotonic, and Alistipes senegalensis and
-Bacteroides caccae, whose association is not significant; ``--exclude``
-lists them by default.
-
-Each taxon is dichotomised at its median relative abundance: above the median
-against at or below it. When the median is 0, that is, when the taxon is
-absent from at least half of the samples, the same rule reads present against
-absent, the paper's coding for such taxa. One Cox proportional hazards model
-(`Cox 1972`_) per taxon gives the hazard ratio (HR) of the high or present
-level; tied times are handled with Efron's method (`Efron 1977`_), the
-default of R's survival package. With ``--covariates`` the model also
-includes the given columns. Taxa with HR ≤ 0.80 (protective) or HR ≥ 1.25
-(risk) are kept (``--hr-band``); as in the paper there is no significance
-threshold, the band only discards taxa whose effect is close to none. With two
-groups, Fisher's exact test (`Fisher 1922`_) of the dichotomised taxon against
-the group gives the odds ratio (OR) of the unfavourable group, and the same
-band applies to it. A model that cannot be estimated (a taxon constant once
-dichotomised, a singular fit) is reported as ``not estimable`` and left out.
-
-Co-occurrence network
-~~~~~~~~~~~~~~~~~~~~~
-
-For every pair of kept taxa, Fisher's exact test is applied to the 2 × 2
-table of their presence and absence across the samples. The edge weight is
-
-   *w* = −log\ :sub:`10`\ (*p*) × sign(OR − 1),
-
-positive when the two taxa occur together more often than chance
-(co-occurrence) and negative when they exclude each other (co-exclusion).
-Edges whose Bonferroni-corrected p-value (`Dunn 1961`_: *p* times the number
-of pairs tested) is at most ``--edge-alpha`` (0.05) are kept. The odds ratio
-is the sample one, *ad*/*bc*. R's ``fisher.test`` reports the conditional
-maximum-likelihood estimate instead; both exceed 1 in exactly the tables with
-*ad* > *bc*, so the sign of every edge is the same.
-
-Clusters and signatures
-~~~~~~~~~~~~~~~~~~~~~~~
-
-The taxa with at least one edge are clustered with Ward's method (`Ward
-1963`_) on Manhattan distances, and the tree is cut into ``--clusters``
-clusters (7). The paper does not name the matrix it clusters: Pyntacle
-clusters the rows of the signed weight matrix (0 where there is no edge), so
-two taxa are close when they co-occur with, and exclude, the same taxa.
-scipy's Ward linkage of a dissimilarity matrix is the algorithm R calls
-``ward.D2`` (`Murtagh & Legendre 2014`_). Clusters are numbered C1, C2, … in
-the order of the dendrogram leaves.
-
-In the paper, SIG1 is made of two clusters (37 species, 95% of them with
-HR ≥ 1.25) and SIG2 of three (45 species, all with HR ≤ 0.80), chosen by
-inspection. Pyntacle turns that choice into a rule: a cluster joins SIG1 when
-at least ``--purity`` (0.90) of its taxa are risk taxa, SIG2 when at least that
-share are protective, and neither otherwise. When no cluster qualifies for
-one of the two signatures, the network and the clusters are written, with a
-warning, and no score is computed.
+and percentages give the same result.
 
 Score and classes
 ~~~~~~~~~~~~~~~~~
@@ -329,83 +263,65 @@ the sample (relative abundance above 0) and *N*\ :sub:`1` and *N*\ :sub:`2`
 the sizes of the two signatures. *S* is 0 when a sample carries all of SIG1
 and none of SIG2, and 1 in the opposite case. A sample is in the SIG1 zone
 when *S* ≤ LOW, in the SIG2 zone when *S* ≥ HIGH, and in the gray zone
-between. The paper's cut-offs, 0.5351 and 0.7911, are two local maxima of
-Youden's index *J* = sensitivity + specificity − 1 (`Youden 1950`_) of *S* as
-a predictor of the endpoint, a sample being called unfavourable when *S* is at
-or below the threshold. Pyntacle computes *J* at every observed value of *S*
-and takes the two highest local maxima, or uses ``--cutoffs``. When *J* has a
-single local maximum the two cut-offs coincide, there is no gray zone, and
-the report warns.
+between. ``--cutoffs`` sets LOW and HIGH; the default is the paper's, 0.5351
+and 0.7911, two local maxima of Youden's index *J* = sensitivity +
+specificity − 1 (`Youden 1950`_) of *S* in the discovery cohort.
 
 The gray zone is split by the relative abundance of Akkermansia muciniphila
 (``--rescue-taxon``), in percent of the sample's total: a sample with
 0 < Akk < 4.8% (``--rescue-range``; the paper's normal range,
 0 < Akk ≤ 4.799%) is SIG2+, a sample without it or with 4.8% or more is SIG1+
 (Figure 2C of the paper). Together with the two zones, this gives the
-TOPOSCORE class of every sample: SIG1+, predicted unfavourable, or SIG2+.
+TOPOSCORE class of every sample: SIG1+, predicted unfavorable, or SIG2+.
 With ``--rescue-taxon none``, or when the taxon is not in the table, the gray
-zone stays ``gray``. When the samples have an outcome, the report also gives
-the area under the ROC curve of *S* for the endpoint, computed as the
-Mann–Whitney statistic (`Mann & Whitney 1947`_; `Hanley & McNeil 1982`_).
+zone stays ``gray``.
 
-Scoring new samples
-~~~~~~~~~~~~~~~~~~~
+Outcome
+~~~~~~~
 
-``--signature`` reads the signature file of an earlier run and scores the
-samples of ``-i`` with it and with ``--cutoffs``, as the authors' application
-does with the published signature: nothing is estimated and no metadata is
-needed. A signature taxon missing from the table counts as absent from every
-sample, which lowers or raises *S*; the report names such taxa. Given an
-outcome, the report adds the AUC of *S*: applied to a cohort the signature
-was not built on, it tells whether the signature holds outside the data it
-came from.
+An outcome is optional. With ``-m`` and an outcome, the report adds the area
+under the ROC curve of *S* for the endpoint, computed as the Mann–Whitney
+statistic (`Mann & Whitney 1947`_; `Hanley & McNeil 1982`_). Applied to a
+cohort the signature was not built on, it tells whether the signature holds
+outside the data it came from.
 
-What Pyntacle decides
-~~~~~~~~~~~~~~~~~~~~~
+``--time`` and ``--event`` give overall survival, the outcome of the paper.
+``--landmark`` (12, in the unit of ``--time``: the paper's 12 months) turns it
+into a binary endpoint: an event before the landmark is unfavorable, a
+follow-up that reaches it is favorable. The paper does not say how it treats a
+sample censored before the landmark; Pyntacle scores and classifies it, and
+leaves it out of the AUC. Two groups (``--group-col`` with ``--groups``, the
+unfavorable group first, for example non-responders and responders) give the
+endpoint directly.
 
-.. list-table::
-   :header-rows: 1
-   :widths: 26 37 37
+Network of the samples
+~~~~~~~~~~~~~~~~~~~~~~
 
-   * - Step
-     - Paper
-     - Pyntacle
-   * - Clusters that form the SIGs
-     - chosen by inspection of the clusters and of the survival of the
-       patients
-     - clusters with at least ``--purity`` (0.90) risk taxa (SIG1) or
-       protective taxa (SIG2)
-   * - Samples censored before the landmark
-     - not stated
-     - scored and classified; left out of the cut-offs and of the AUC
-   * - Matrix clustered; Ward variant
-     - Ward's method, Manhattan distance
-     - rows of the signed weight matrix; ``ward.D2``
-   * - Local maxima of *J* used as cut-offs
-     - two local maxima
-     - the two highest; ``--cutoffs`` sets them instead
-   * - Prevalence threshold of the screen
-     - 2.5%, stated for the metagenomic analyses in general
-     - ``--prevalence`` 0.025
+The paper builds no network of the samples; Pyntacle adds one, built with the
+rule of the patient networks of the Pyntacle paper. The taxa present in at
+least ``--prevalence`` of the samples (0.15) are closed, their zeros replaced
+multiplicatively (`Martín-Fernández et al. 2003`_) and transformed to
+centered log-ratios (`Aitchison 1982`_), as in the metagenomics pipeline. Each
+sample is joined to its ``--knn`` nearest samples (5) by Aitchison distance
+*d*, the Euclidean distance of the centered log-ratios, and the network is the
+union of these neighbor lists. The weight of an edge, 1/(1 + *d*) rescaled to
+0.1–1, is an affinity.
 
-The network in Pyntacle
-~~~~~~~~~~~~~~~~~~~~~~~
-
-The network is written like the others, with the weight *w* in the edge list,
-and is read with ``-w --weight-type signed``: \|*w*\| = −log\ :sub:`10`\ (*p*)
-is the strength of a tie. Unlike a correlation, it exceeds 1 (a Bonferroni
-threshold of 0.05 over 100 pairs already requires \|*w*\| ≥ 3.3), so the
-lengths 1/\|*w*\| used by shortest-path measures are below 1 and dF, dR and
-group closeness can leave [0, 1] (see :doc:`/weights`). For those measures,
-read the network without ``-w`` (every edge of length 1), or compare
-transforms as the weights page describes.
+The distance uses every taxon above the prevalence, not only the signature:
+*S* is computed from the signature taxa, so a network built on them would
+group the samples by class by construction. The figure colors each sample by
+its class (SIG1+ vermilion, SIG2+ blue, gray zone gray) and rings the
+gray-zone samples whose class the rescue taxon set, so it shows whether
+samples of the same class also have similar microbiomes overall. A sample
+that carries none of the network taxa is left out of the network, with a
+warning.
 
 Weights and distances
 ---------------------
 
 The edge list written by ``omics`` carries the signed partial correlation
 *r*, the quantity the pipeline estimates. Pyntacle reads it with
-``-w --weight-type signed`` (:doc:`/weights`): the networks are analysed as
+``-w --weight-type signed`` (:doc:`/weights`): the networks are analyzed as
 unsigned weighted networks, with the magnitude \|r\| as the strength of the
 tie and the sign kept as an edge attribute, as in unsigned weighted
 co-expression networks (`Zhang & Horvath 2005`_).
@@ -431,7 +347,7 @@ choice and the versions of the packages used.
 
 On the colorectal cancer case study, ``omics`` rebuilds the published
 networks from the raw files. The transcriptome networks are identical edge
-for edge (1,715 nodes and 3,148 edges in tumour, 824 nodes and 3,371 edges in
+for edge (1,715 nodes and 3,148 edges in tumor, 824 nodes and 3,371 edges in
 normal tissue). The microbiome networks have the same edges and penalties
 (31 and 21 edges at genus rank, 29 and 17 at family rank), and their partial
 correlations match to 5 × 10\ :sup:`−7` with scikit-learn 1.8; earlier
@@ -448,12 +364,8 @@ References
 * `Bolyen et al. 2019`_ — Reproducible, interactive, scalable and extensible microbiome data science using QIIME 2. *Nat Biotechnol* 37:852–857.
 * `Brandes 2001`_ — A faster algorithm for betweenness centrality. *J Math Sociol* 25:163–177.
 * `Cleveland 1979`_ — Robust locally weighted regression and smoothing scatterplots. *J Am Stat Assoc* 74:829–836.
-* `Cox 1972`_ — Regression models and life-tables. *J R Stat Soc B* 34:187–202.
 * `Derosa et al. 2024`_ — Custom scoring based on ecological topology of gut microbiota associated with cancer immunotherapy outcome. *Cell* 187:3373–3389.
 * `Dohlman et al. 2021`_ — The cancer microbiome atlas. *Cell Host Microbe* 29:281–298.
-* `Dunn 1961`_ — Multiple comparisons among means. *J Am Stat Assoc* 56:52–64.
-* `Efron 1977`_ — The efficiency of Cox's likelihood function for censored data. *J Am Stat Assoc* 72:557–565.
-* `Fisher 1922`_ — On the interpretation of χ\ :sup:`2` from contingency tables, and the calculation of P. *J R Stat Soc* 85:87–94.
 * `Friedman et al. 2008`_ — Sparse inverse covariance estimation with the graphical lasso. *Biostatistics* 9:432–441.
 * `Gloor et al. 2017`_ — Microbiome datasets are compositional: and this is not optional. *Front Microbiol* 8:2224.
 * `Goldman et al. 2020`_ — Visualizing and interpreting cancer genomics data via the Xena platform. *Nat Biotechnol* 38:675–678.
@@ -466,14 +378,12 @@ References
 * `Mann & Whitney 1947`_ — On a test of whether one of two random variables is stochastically larger than the other. *Ann Math Stat* 18:50–60.
 * `Martín-Fernández et al. 2003`_ — Dealing with zeros and missing values in compositional data sets using nonparametric imputation. *Math Geol* 35:253–278.
 * `McLachlan & Peel 2000`_ — *Finite Mixture Models*. Wiley.
-* `Murtagh & Legendre 2014`_ — Ward's hierarchical agglomerative clustering method: which algorithms implement Ward's criterion? *J Classif* 31:274–295.
 * `Newman 2001`_ — Scientific collaboration networks. II. Shortest paths, weighted networks, and centrality. *Phys Rev E* 64:016132.
 * `Opsahl et al. 2010`_ — Node centrality in weighted networks: generalizing degree and shortest paths. *Soc Networks* 32:245–251.
 * `Rubinov & Sporns 2010`_ — Complex network measures of brain connectivity: uses and interpretations. *NeuroImage* 52:1059–1069.
 * `Schäfer & Strimmer 2005`_ — A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. *Stat Appl Genet Mol Biol* 4:32.
 * `Storey & Tibshirani 2003`_ — Statistical significance for genomewide studies. *PNAS* 100:9440–9445.
 * `Tusher et al. 2001`_ — Significance analysis of microarrays applied to the ionizing radiation response. *PNAS* 98:5116–5121.
-* `Ward 1963`_ — Hierarchical grouping to optimize an objective function. *J Am Stat Assoc* 58:236–244.
 * `Wu et al. 2013`_ — BioGPS and MyGene.info: organizing online, gene-centric information. *Nucleic Acids Res* 41:D561–D565.
 * `Xin et al. 2016`_ — High-performance web services for querying gene and variant annotation. *Genome Biol* 17:91.
 * `Youden 1950`_ — Index for rating diagnostic tests. *Cancer* 3:32–35.
@@ -509,12 +419,6 @@ References
 .. _`Opsahl et al. 2010`: https://doi.org/10.1016/j.socnet.2010.03.006
 .. _`Rubinov & Sporns 2010`: https://doi.org/10.1016/j.neuroimage.2009.10.003
 .. _`Zhang & Horvath 2005`: https://doi.org/10.2202/1544-6115.1128
-.. _`Cox 1972`: https://doi.org/10.1111/j.2517-6161.1972.tb00899.x
 .. _`Derosa et al. 2024`: https://doi.org/10.1016/j.cell.2024.05.029
-.. _`Dunn 1961`: https://doi.org/10.1080/01621459.1961.10482090
-.. _`Efron 1977`: https://doi.org/10.1080/01621459.1977.10480613
-.. _`Fisher 1922`: https://doi.org/10.2307/2340521
 .. _`Hanley & McNeil 1982`: https://doi.org/10.1148/radiology.143.1.7063747
-.. _`Murtagh & Legendre 2014`: https://doi.org/10.1007/s00357-014-9161-z
-.. _`Ward 1963`: https://doi.org/10.1080/01621459.1963.10500845
 .. _`Youden 1950`: https://doi.org/10.1002/1097-0142(1950)3:1<32::AID-CNCR2820030106>3.0.CO;2-3

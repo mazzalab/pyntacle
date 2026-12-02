@@ -43,7 +43,7 @@ and TI for node :math:`i` is computed as:
 Implementation notes (TI)
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-* **Undirected graph**: if the input graph is directed, TI is computed on the undirected version (the adjacency is symmetrised); a message is shown. This mirrors GTOM.
+* **Undirected graph**: if the input graph is directed, TI is computed on the undirected version (the adjacency is symmetrized); a message is shown. This mirrors GTOM.
 * **Self-loops are ignored** (warning if present).
 * The output is a full matrix of averaged effects (source rows → target columns) plus summary columns.
 * Optional **Topological Overlap (TO)** is computed from the :math:`k`-step effect matrix by thresholding and comparing “reachable sets” induced by strong effects.

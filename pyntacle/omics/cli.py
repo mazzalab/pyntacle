@@ -15,11 +15,8 @@ _TX = ("gate_alpha", "gate_top", "gate_min_genes", "fdr", "n_perm", "seed")
 _MG = ("stars_beta", "n_sub", "max_iter", "seed")
 # metagenomics --method toposcore: options of the method, and the report names
 # of those whose explicit use is recorded as "user"
-_TP = ("time", "event", "landmark", "hr_band", "exclude", "edge_alpha", "clusters", "purity",
-       "cutoffs", "rescue_taxon", "rescue_range", "signature")
-_TP_PARAMS = ("prevalence", "hr_band", "exclude", "edge_alpha", "clusters", "purity", "landmark",
-              "rescue_range")
-_TP_BUILD = ("prevalence", "hr_band", "exclude", "edge_alpha", "clusters", "purity", "covariates")
+_TP = ("time", "event", "landmark", "cutoffs", "rescue_taxon", "rescue_range", "signature", "knn")
+_TP_PARAMS = ("cutoffs", "landmark", "rescue_range", "prevalence", "knn")
 # options that belong to one pipeline only
 _ONLY = {"transcriptomics": ("input_scale", "tcga", "tcga_types", "biotype", "drop_sex_genes",
                              "gate_alpha", "gate_top", "gate_min_genes", "fdr", "n_perm"),
@@ -47,13 +44,19 @@ def _toposcore(args):
 
 
 def _check_toposcore(args, given):
-    """Outcome and mode of --method toposcore: build (an outcome) or score
-    (--signature with --cutoffs)."""
+    """--method toposcore scores the samples with a published signature
+    (--signature); the outcome (--time and --event, or --group-col and
+    --groups) is optional and adds the ROC area of S."""
+    if not args.signature:
+        raise SystemExit("ERROR: --method toposcore needs --signature FILE: the published TOPOSCORE signature "
+                         "(columns taxon and signature, SIG1 or SIG2)")
     _refuse([_flag(d) for d in ("stars_beta", "n_sub", "max_iter", "seed") if d in given],
             "--method glasso (TOPOSCORE fits no graphical lasso and has no random step)")
     if args.prevalence == "auto":
-        raise SystemExit("ERROR: --prevalence auto applies to --method glasso; give a threshold in (0, 1] "
-                         "(TOPOSCORE default 0.025)")
+        raise SystemExit("ERROR: --prevalence auto applies to --method glasso; with toposcore give a threshold "
+                         "in (0, 1] for the taxa of the network of the samples (default 0.15)")
+    _refuse([_flag(d) for d in ("covariates", "save_stages") if d in given],
+            "the networks (TOPOSCORE scoring has no covariates and no intermediate matrices)")
     survival = bool(args.time or args.event)
     if survival and not (args.time and args.event):
         raise SystemExit("ERROR: --time and --event go together")
@@ -64,24 +67,11 @@ def _check_toposcore(args, given):
         raise SystemExit("ERROR: --groups needs --group-col")
     if args.group_col and (not args.groups or len(args.groups.split(",")) != 2):
         raise SystemExit("ERROR: with --method toposcore, --groups names the two outcome groups, the "
-                         "unfavourable one first: --groups UNFAVOURABLE,FAVOURABLE")
+                         "unfavorable one first: --groups UNFAVORABLE,FAVORABLE")
     if (survival or args.group_col) and not args.metadata:
         raise SystemExit("ERROR: the outcome columns need --metadata")
     if "landmark" in given and not survival:
         raise SystemExit("ERROR: --landmark needs --time and --event")
-    if args.covariates and not survival:
-        raise SystemExit("ERROR: with --method toposcore, --covariates enter the Cox models: "
-                         "they need --time and --event")
-    if args.signature:
-        _refuse([_flag(d) for d in _TP_BUILD if d in given],
-                "building a signature, not to --signature")
-        if args.cutoffs is None:
-            raise SystemExit("ERROR: --signature needs --cutoffs LOW,HIGH (the run that built the signature "
-                             "reports them as 'cutoffs' in <prefix>_report.tsv)")
-    elif not args.metadata or not (survival or args.group_col):
-        raise SystemExit("ERROR: --method toposcore builds a signature from an outcome: give --metadata with "
-                         "--time and --event, or with --group-col and --groups UNFAVOURABLE,FAVOURABLE "
-                         "(or --signature to score with an existing signature)")
 
 
 def _check_options(args, given):
@@ -230,7 +220,7 @@ def run_omics(args, argv=None):
     for w in prov.warnings:
         print("WARNING: " + w)
     print("Report: " + os.path.join(args.outdir, prefix + "_report.tsv"))
-    print("Weights are signed partial correlations; analyse the networks with "
+    print("Weights are signed partial correlations; analyze the networks with "
           "`pyntacle <command> -t edgelist -i <network>.tsv {}`".format(PYNTACLE_FLAGS))
     return written
 
@@ -257,7 +247,8 @@ def _outcome(args, meta):
                     args.event, ", ".join(map(str, sorted(set(ev.astype(str)))[:6]))))
             event = ev.astype(int) == 1
         if not event.any():
-            raise SystemExit("ERROR: no event in --event {!r}: the Cox models need at least one".format(args.event))
+            raise SystemExit("ERROR: no event in --event {!r}: the ROC area of S needs at least one "
+                             "(drop --time and --event to score only)".format(args.event))
         return Outcome("survival", time=time, event=event, landmark=args.landmark), len(meta) - len(sub)
     if args.group_col not in meta.columns:
         raise SystemExit("ERROR: --group-col {!r} not in metadata columns: {}".format(
@@ -269,7 +260,7 @@ def _outcome(args, meta):
         raise SystemExit("ERROR: --groups not found in column {!r}: {} (values: {})".format(
             args.group_col, ", ".join(unknown), ", ".join(sorted(set(labels))[:10])))
     kept = labels[labels.isin(groups)]
-    return Outcome("groups", unfavourable=kept == groups[0], groups=groups), len(meta) - len(kept)
+    return Outcome("groups", unfavorable=kept == groups[0], groups=groups), len(meta) - len(kept)
 
 
 def _run_toposcore(args, given, prov):
@@ -288,34 +279,21 @@ def _run_toposcore(args, given, prov):
         prov.record("input", "outcome", outcome.describe(), "user",
                     "{} metadata row(s) without it".format(n_without))
         y = outcome.endpoint()
-        prov.record("input", "endpoint", "{} unfavourable, {} favourable, {} not evaluable".format(
+        prov.record("input", "endpoint", "{} unfavorable, {} favorable, {} not evaluable".format(
             int((y == 1).sum()), int((y == 0).sum()), int(y.isna().sum())), "data-driven",
             "event before --landmark / follow-up reaching it / censored before it"
             if outcome.kind == "survival" else "the two --groups")
         if outcome.kind == "groups":
             check_groups(outcome.columns()["group"])
-    if args.covariates:
-        missing = [c for c in args.covariates.split(",") if c not in meta.columns]
-        if missing:
-            raise SystemExit("ERROR: --covariates not in metadata: " + ", ".join(missing))
-    exclude = (tp.EXCLUDE if args.exclude is None else
-               () if args.exclude.strip().lower() == "none" else
-               tuple(t.strip() for t in args.exclude.split(",") if t.strip()))
     rescue = None if args.rescue_taxon.strip().lower() == "none" else args.rescue_taxon
     user = frozenset(k for k in _TP_PARAMS if k in given)
-    if args.signature:
-        result = tp.score(X, tp.read_signature(args.signature), args.cutoffs, prov=prov, outcome=outcome,
-                          rescue_taxon=rescue, rescue_range=args.rescue_range, user_set=user)
-    else:
-        result = tp.build(X, outcome, prov=prov,
-                          prevalence=tp.PREVALENCE if args.prevalence is None else args.prevalence,
-                          band=args.hr_band, exclude=exclude, edge_alpha=args.edge_alpha,
-                          n_clusters=args.clusters, purity=args.purity, cutoffs=args.cutoffs,
-                          rescue_taxon=rescue, rescue_range=args.rescue_range, meta=meta,
-                          covariates=args.covariates.split(",") if args.covariates else None,
-                          user_set=user)
+    result = tp.score(X, tp.read_signature(args.signature),
+                      tp.PAPER_CUTOFFS if args.cutoffs is None else args.cutoffs, prov=prov, outcome=outcome,
+                      rescue_taxon=rescue, rescue_range=args.rescue_range,
+                      prevalence=tp.NETWORK_PREVALENCE if args.prevalence is None else args.prevalence,
+                      knn=args.knn, user_set=user)
     prefix = args.prefix or _prefix(args.inputFile)
-    written = tp.write(result, args.outdir, prefix, save_stages=args.save_stages)
+    written = tp.write(result, args.outdir, prefix)
     prov.write(args.outdir, prefix)
     print(_toposcore_summary(result))
     for path in written.values():
@@ -324,24 +302,16 @@ def _run_toposcore(args, given, prov):
         print("WARNING: " + w)
     print("Report: " + os.path.join(args.outdir, prefix + "_report.tsv"))
     if "network" in written:
-        print("Weights are -log10(p) x sign(OR - 1); analyse the network with "
-              "`pyntacle <command> -t edgelist -i {} {}`".format(written["network"], PYNTACLE_FLAGS))
+        print("The network of the samples has affinity weights: analyze it with "
+              "`pyntacle <command> -t edgelist -i {} -w -wt affinity`".format(written["network"]))
     return written
 
 
 def _toposcore_summary(result):
-    parts = []
-    if "filter" in result:
-        f = result["filter"]
-        parts.append("{} taxa screened, {} kept".format(len(f), int(f["kept"].sum())))
-    if "edges" in result:
-        parts.append("{} edges, {} connected taxa in {} clusters".format(
-            len(result["edges"]), len(result["membership"]), len(result["clusters"])))
-        sig = result["signature"]
-        parts.append("SIG1 {} taxa, SIG2 {} taxa".format(int((sig == "SIG1").sum()), int((sig == "SIG2").sum())))
-    if "scores" in result:
-        sc = result["scores"]
-        parts.append("{} samples scored".format(len(sc)))
-        if "toposcore" in sc:
-            parts.append(", ".join("{} {}".format(k, v) for k, v in sc["toposcore"].value_counts().sort_index().items()))
-    return "TOPOSCORE: " + "; ".join(parts)
+    sc = result["scores"]
+    counts = ", ".join("{} {}".format(k, v) for k, v in sc["toposcore"].value_counts().sort_index().items())
+    text = "TOPOSCORE: {} samples scored; {}".format(len(sc), counts)
+    net = result.get("network")
+    if net is not None:
+        text += "; network of the samples: {} edges".format(len(net))
+    return text

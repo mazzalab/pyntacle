@@ -149,8 +149,8 @@ def load_matrix(matrix_path, meta=None, sep=None, prov=None, features=None):
 
 def load_inputs(matrix_path, metadata_path, group_col, groups=None, sep=None, prov=None,
                 features=None):
-    """Matrix restricted to the labelled samples, and their labels.
-    `features`, if given, maps the oriented matrix to the rows to analyse."""
+    """Matrix restricted to the labeled samples, and their labels.
+    `features`, if given, maps the oriented matrix to the rows to analyze."""
     meta = read_metadata(metadata_path, sep)
     if group_col not in meta.columns:
         raise SystemExit("ERROR: --group-col {!r} not in metadata columns: {}".format(

@@ -51,7 +51,7 @@ def test_participation_is_one_with_equal_degrees():
     ml = ml_of([KITE, KITE], 7)
     df, _ = M.node_table(ml, 1.0)
     np.testing.assert_allclose(df["Participation"], 1.0)
-    assert (df["Shared neighbours"] == df["Degree L1"]).all()
+    assert (df["Shared neighbors"] == df["Degree L1"]).all()
 
 
 def test_participation_is_zero_in_one_layer():
@@ -102,8 +102,8 @@ def test_describe_tables():
     assert len(red["q"]) == 2 and red["q"][-1] == pytest.approx(0)
 
 
-def test_lmax_normalisation_balances_dominance():
-    # a dense layer would dominate the eigenvector; normalised, both count
+def test_lmax_normalization_balances_dominance():
+    # a dense layer would dominate the eigenvector; normalized, both count
     dense = [(i, j) for i in range(7) for j in range(i + 1, 7) if (i + j) % 3]
     ml = ml_of([dense, KITE], 7)
     raw = M.versatility(ml, 0.01)["eigenvector"]

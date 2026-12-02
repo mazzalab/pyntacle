@@ -14,13 +14,13 @@ In the formulas graph is referred as *G*, the total edges as *E* and *N* for the
 Degree
 ^^^^^^^^^^^^^^^^^^^^^^
 
-Let *G = (V, E)* be a (**non-empty**) graph. The set of neighbours of a
+Let *G = (V, E)* be a (**non-empty**) graph. The set of neighbors of a
 vertex *v* in *G* is denoted by |NG(v)|, or briefly by *N(v)*. More generally *N(v)*
-for *U ⊆ V* , the neighbours in *V\\U* of vertices in *U* are called *neighbours*
+for *U ⊆ V* , the neighbors in *V\\U* of vertices in *U* are called *neighbors*
 of *U*; their set is denoted by *N(U)*.
 The degree (or valency) *dG(v) = d(v)* of a vertex v is the number degree *d(v)*
 *\|E(v)\|* of edges at *v*; by our definition of a graph, this is equal to the
-number of neighbours of *v*. A vertex of degree 0 is *isolated*. 
+number of neighbors of *v*. A vertex of degree 0 is *isolated*. 
 
 
 .. |NG(v)| replace:: *N*\ :sub:`G`\ *(v)*
@@ -119,18 +119,20 @@ where :math:`C^{c}_{rad}(v)` is the radiality of *v* computed inside the compone
 Clustering Coefficient
 ^^^^^^^^^^^^^^^^^^^^^^
 
-Clustering coefficient quantifies the degree to which nodes in a graph *G* form tight-knit groups. In Pyntacle we consider **local** clustering coefficient which quantifies how close its neighbours are to being a clique (complete graph).
+Clustering coefficient quantifies the degree to which nodes in a graph *G* form tight-knit groups. In Pyntacle we consider **local** clustering coefficient which quantifies how close its neighbors are to being a clique (complete graph).
 
 
 .. math::
 	C_{i} = \frac{2|\{e_{jk}:v_{j},v_{k}∈N_{i},e_{jk}∈E\}|}{k_{i}(k_{i}-1)}
 
-The neighbourhood :math:`N_{i}` for a vertex :math:`v_{i}` is defined as its immediately connected neighbours as follows:
+The neighborhood :math:`N_{i}` for a vertex :math:`v_{i}` is defined as its immediately connected neighbors as follows:
 
 .. math::
 	N_{i}=\{v_{j}:e_{ij}∈E∨e_{ij}∈E\}
 
-where we define :math:`k_{i}` as the number of vertices, :math:`|N_{i}|`, in the neighbourhood, :math:`N_{i}`, of vertex :math:`v_{i}`.
+where we define :math:`k_{i}` as the number of vertices, :math:`|N_{i}|`, in the neighborhood, :math:`N_{i}`, of vertex :math:`v_{i}`.
+
+The coefficient ignores edge directions. On a directed network, a reciprocal pair of edges (A->B and B->A) counts as one tie; on a weighted network that tie has the summed strength of the two edges, the same rule ``communities`` uses.
 
 .. figure:: /img/ClusteringCoefficient.png
   :figwidth: 600

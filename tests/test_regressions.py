@@ -166,7 +166,7 @@ def test_radiality_stays_positive_on_weighted_graph():
 
 def test_removing_every_edge_yields_maximal_fragmentation(star):
     """`if temp_grafo.ecount == 0` compared a bound method to 0 and was always
-    False. Removing the star centre deletes every edge, so F must be 1."""
+    False. Removing the star center deletes every edge, so F must be 1."""
     assert greedy.operation_selector(star, "F", ["0"], mdist=1) == pytest.approx(1.0)
     assert sgd.operation_selector(star, "F", ["0"], mdist=1) == pytest.approx(1.0)
 

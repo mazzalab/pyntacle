@@ -154,7 +154,7 @@ function exportSVG(svg, name){
 
 // ---------------------------------------------------------------- overview
 $("overview").innerHTML = D.layers.map((l, i) => `<li><b>${esc(l)}</b>: ${esc(D.files[i])} · ${D.layer_table.rows[i][3]} edges${D.missing[l] ? ` · ${D.missing[l]} nodes absent` : ""}</li>`).join("") +
-  `<li><b>Nodes</b>: ${D.n}</li><li><b>Edge weights</b>: ${esc(D.weights)}</li><li><b>ω</b>: ${fmt(D.omega)} · <b>ω*</b>: ${fmt(D.omega_star)}</li><li><b>Switch cost c</b>: ${esc(D.c)} · <b>normalisation</b>: ${esc(D.normalise)}</li>`;
+  `<li><b>Nodes</b>: ${D.n}</li><li><b>Edge weights</b>: ${esc(D.weights)}</li><li><b>ω</b>: ${fmt(D.omega)} · <b>ω*</b>: ${fmt(D.omega_star)}</li><li><b>Switch cost c</b>: ${esc(D.c)} · <b>normalization</b>: ${esc(D.normalize)}</li>`;
 $("coupling").textContent = D.omega_star === null ? "" : (D.omega > D.omega_star
   ? `ω = ${fmt(D.omega)} is above ω* = ${fmt(D.omega_star)}: the layers behave as one network.`
   : `ω = ${fmt(D.omega)} is below ω* = ${fmt(D.omega_star)}: the layers behave as separate networks.`);
@@ -191,7 +191,7 @@ versatility(){
   table($("t-nodes"), T, {sort: col("Eigenvector versatility"), dir: -1, search: $("search")});
   $("dominance").innerHTML = Object.entries(D.dominance).map(([k, v]) => `<li><b>${esc(k)}</b>: ${fmt(v)}</li>`).join("");
   const top = Object.entries(D.dominance).filter(([k]) => k !== "Aggregate").sort((a, b) => (b[1] ?? -2) - (a[1] ?? -2))[0];
-  if (D.normalise === "none" && top && top[1] > 0.9) $("dom-warn").innerHTML = `<div class="warning-banner">Eigenvector versatility follows layer <b>${esc(top[0])}</b> (Spearman ${fmt(top[1])} with its eigenvector): that layer has the largest leading eigenvalue. Run with <code>--normalise lmax</code> to give every layer the same weight.</div>`;
+  if (D.normalize === "none" && top && top[1] > 0.9) $("dom-warn").innerHTML = `<div class="warning-banner">Eigenvector versatility follows layer <b>${esc(top[0])}</b> (Spearman ${fmt(top[1])} with its eigenvector): that layer has the largest leading eigenvalue. Run with <code>--normalize lmax</code> to give every layer the same weight.</div>`;
 },
 keyplayer(){
   const S = D.sets.rows, pick = i => {

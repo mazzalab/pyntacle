@@ -31,8 +31,8 @@ def test_bruteforce_engines_agree(seed):
     assert sorted(a["sets"]) == sorted(b["sets"])
 
 
-def test_greedy_finds_the_two_centres_of_a_star_of_stars():
-    # centres 0 and 1, each with 4 leaves, joined to each other; same in both layers
+def test_greedy_finds_the_two_centers_of_a_star_of_stars():
+    # centers 0 and 1, each with 4 leaves, joined to each other; same in both layers
     e = [(0, 1)] + [(0, i) for i in range(2, 6)] + [(1, i) for i in range(6, 10)]
     r = finder(ml_of([e, e], 10), 2, "greedy", 1.0, "cython", 1, seed=0)
     assert sorted(r["sets"][0]) == ["n0", "n1"]

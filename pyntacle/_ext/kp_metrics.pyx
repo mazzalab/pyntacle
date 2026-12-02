@@ -35,7 +35,7 @@ cdef double m_reach(double* hop_dist, int* K_indices, int* notK_indices, int k, 
 cdef double get_distance_weighted_reach(double* all_dist, int* K_indices, int* notK_indices, int k, int n) noexcept nogil:
     """KPP-Pos dR: mean inverse distance from the group to everything else.
 
-    Normalised by n, as in the Python implementation (algorithms/key_player.py).
+    Normalized by n, as in the Python implementation (algorithms/key_player.py).
     Borgatti additionally credits the k group members with a distance of 0;
     that term is left out, as in every Pyntacle release.
     """

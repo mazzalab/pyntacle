@@ -1,4 +1,5 @@
 import argparse
+import re
 import textwrap
 
 import os
@@ -14,12 +15,38 @@ except Exception:
             return ""
     Fore = Style = _NoColor()
 
-# no ANSI colours when the documentation is being built
+# no ANSI colors when the documentation is being built
 if os.environ.get("PYNTACLE_DOCS", "0") == "1":
     class _NoColor:
         def __getattr__(self, name):
             return ""
     Fore = Style = _NoColor()
+
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _sub(name):
+	"""A subcommand name, in the color of the subcommands in the usage lines."""
+	return Fore.MAGENTA + Style.BRIGHT + name + Style.RESET_ALL
+
+
+class _ColorHelpFormatter(argparse.RawDescriptionHelpFormatter):
+	"""Wraps the command list of `pyntacle --help` by the visible width, so
+	that the color codes of the subcommand names do not shorten the lines."""
+
+	def _split_lines(self, text, width):
+		lines, line, size = [], [], 0
+		for word in self._whitespace_matcher.sub(" ", text).strip().split(" "):
+			n = len(_ANSI.sub("", word))
+			if line and size + 1 + n > width:
+				lines.append(" ".join(line))
+				line, size = [], 0
+			size += n + (1 if line else 0)
+			line.append(word)
+		if line:
+			lines.append(" ".join(line))
+		return lines
 
 
 def _number(kind, test, text):
@@ -79,7 +106,6 @@ def _pair(test, text):
 	return check
 
 
-_band = _pair(lambda lo, hi: 0 < lo <= 1 <= hi, "LOW,HIGH with 0 < LOW <= 1 <= HIGH")
 _cutoffs = _pair(lambda lo, hi: 0 <= lo and hi <= 1, "LOW,HIGH with 0 <= LOW <= HIGH <= 1")
 _percent_range = _pair(lambda lo, hi: 0 <= lo < hi <= 100, "LOW,HIGH with 0 <= LOW < HIGH <= 100")
 
@@ -110,7 +136,7 @@ def create_parser() -> argparse.ArgumentParser:
 	##       and it provides a range of tools for network topology analysis.                           ##
 	#####################################################################################################
 
-	''' +  Style.RESET_ALL , add_help=False, prog="pyntacle", usage="pyntacle" + Fore.RED + " command" + Fore.MAGENTA + " [subcommand]" + Fore.CYAN + " parameters"+Style.RESET_ALL, formatter_class=argparse.RawDescriptionHelpFormatter)
+	''' +  Style.RESET_ALL , add_help=False, prog="pyntacle", usage="pyntacle" + Fore.RED + " command" + Fore.MAGENTA + " [subcommand]" + Fore.CYAN + " parameters"+Style.RESET_ALL, formatter_class=_ColorHelpFormatter)
 	parser.add_argument('-h', '--help', action='help', default=argparse.SUPPRESS, help='Show this help message and exit')
 	parser.add_argument('-v', '--version', action='version', version='Pyntacle ' + __version__, help='Show version number and quit')
 	subparsers = parser.add_subparsers(dest='command', prog='pyntacle', title="Functions",  metavar= Fore.CYAN + Style.BRIGHT + "The available commands in Pyntacle are:\n" + Style.RESET_ALL)
@@ -128,11 +154,11 @@ def create_parser() -> argparse.ArgumentParser:
 
 	# ---- local ----
 	local = subparsers.add_parser('local', usage=Fore.GREEN + Style.BRIGHT +'pyntacle' + Fore.RED +' local ' + Fore.CYAN + '-t {fileType} -i {input_file} [optional parameters] [optional outdir]' + Style.RESET_ALL, help='''Computes metrics of local nature for the whole graph''', 
-		description= Fore.YELLOW + '''Measures to be calculated: Degree, Betweenness, Closeness, Radiality, Radiality reach, Clustering Coefficient,  Eccentricity, Eigenvector (Scaled), Pagerank''', formatter_class=argparse.RawDescriptionHelpFormatter)
+		description= Fore.YELLOW + '''Measures to be calculated: Degree, Betweenness, Closeness, Radiality, Radiality reach, Clustering Coefficient, Eccentricity, Eigenvector (Scaled), Pagerank''', formatter_class=argparse.RawDescriptionHelpFormatter)
 	local.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	local.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	local.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	local.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	local.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	local.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	local.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	local.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -147,11 +173,11 @@ def create_parser() -> argparse.ArgumentParser:
 
 	# ---- global ----
 	glb = subparsers.add_parser('global', usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'global' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] [optional outdir]' +  Style.RESET_ALL, help='''Computes metrics of global nature for the whole graph''',
-		description= Fore.YELLOW + '''Measures to be calculated: Average shortest path length, Median shortest path length, Diameter, Weighted diameter (weighted networks), Components, Radius, Density, pi, \n\t  Average clustering coefficient, Global clustering coefficient, Average degree, Average Closeness, \n\t  Average Eccentricity, Average Radiality, Average Radiality Reach, Completeness Naive, Completeness, Compactness''' + Style.RESET_ALL, formatter_class=argparse.RawDescriptionHelpFormatter)
+		description= Fore.YELLOW + '''Measures to be calculated: Average shortest path length, Median shortest path length, Diameter, Weighted diameter (weighted networks), Components, Radius, Density, pi,\n\t  Average clustering coefficient, Global clustering coefficient, Average degree, Average Closeness,\n\t  Average Eccentricity, Average Radiality, Average Radiality Reach, Completeness Naive, Completeness, Compactness''' + Style.RESET_ALL, formatter_class=argparse.RawDescriptionHelpFormatter)
 	glb.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	glb.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	glb.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	glb.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	glb.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	glb.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	glb.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	glb.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -164,14 +190,14 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 	# ---- groupcentrality ----
-	groupcentrality = subparsers.add_parser('groupcentrality',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'groupcentrality ' + Fore.MAGENTA + '{gc-info | gc-finder}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] [-k {k-size} | -n {node-list}] [optional outdir]' +  Style.RESET_ALL, help='''Computes key player metrics for a specific set of nodes (\'gc-info\') or finds a set of nodes of size `k` that owns the optimal or the best score (\'gc-finder\').''', 
-		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle groupcentrality gc-info''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {node-list} [optional outdir]\n''' + Style.RESET_ALL +  '''  gc-info : Compute all or a selected group-centrality metric for a selected set of nodes 
-		\n''' +  Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle groupcentrality gc-finder''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -k {k-size} [optional outdir]\n''' + Style.RESET_ALL +  '''  gc-finder : Find the optimal or the best set of size \'k\' for a given group-centrality index'''+  Style.RESET_ALL), formatter_class=argparse.RawDescriptionHelpFormatter)
+	groupcentrality = subparsers.add_parser('groupcentrality',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'groupcentrality ' + Fore.MAGENTA + '{gc-info | gc-finder}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] [-k {k-size} | -n {node-list}] [optional outdir]' +  Style.RESET_ALL, help='''Computes group-centrality metrics for a specific set of nodes (''' + _sub('gc-info') + ''') or finds a set of nodes of size `k` that has the optimal or the best score (''' + _sub('gc-finder') + ''')''', 
+		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle groupcentrality ''' + Fore.MAGENTA + '''gc-info''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {node-list} [optional outdir]\n''' + Style.RESET_ALL +  '''  ''' + _sub('gc-info') + ''' : Compute all or a selected group-centrality metric for a selected set of nodes
+		\n''' +  Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle groupcentrality ''' + Fore.MAGENTA + '''gc-finder''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -k {k-size} [optional outdir]\n''' + Style.RESET_ALL +  '''  ''' + _sub('gc-finder') + ''' : Find the optimal or the best set of size \'k\' for a given group-centrality index'''+  Style.RESET_ALL), formatter_class=argparse.RawDescriptionHelpFormatter)
 	groupcentrality.add_argument(dest='subcommand', choices=['gc-info', 'gc-finder'], type= str, help='''Subcommand to run, right after groupcentrality''')
 	groupcentrality.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	groupcentrality.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	groupcentrality.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	groupcentrality.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	groupcentrality.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	groupcentrality.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	groupcentrality.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	groupcentrality.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -197,14 +223,14 @@ def create_parser() -> argparse.ArgumentParser:
 	groupcentrality._positionals.title = Fore.MAGENTA + Style.BRIGHT + "Subcommand" + Style.RESET_ALL
 
 	# ---- keyplayer ----
-	keyplayer = subparsers.add_parser('keyplayer',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'keyplayer ' + Fore.MAGENTA + '{kp-info | kp-finder}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] [-k {k-size} | -n {node-list}] [optional outdir]'+  Style.RESET_ALL, help='''Computes key player metrics for a specific set of nodes (\'kp-info\') or finds a set of nodes of size `k` that owns the optimal or the best score (\'kp-finder\').'''+ Style.RESET_ALL, 
-		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle keyplayer kp-info''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {node-list} [optional outdir]\n''' + Style.RESET_ALL +  '''  kp-info: Compute individual key-player metrics for a selected set of nodes  
-		\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle keyplayer kp-finder''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -k {k-size} [optional outdir]\n''' + Style.RESET_ALL +  '''  kp-finder : Find the best kp-set of size k'''), formatter_class=argparse.RawDescriptionHelpFormatter)
+	keyplayer = subparsers.add_parser('keyplayer',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'keyplayer ' + Fore.MAGENTA + '{kp-info | kp-finder}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] [-k {k-size} | -n {node-list}] [optional outdir]'+  Style.RESET_ALL, help='''Computes key-player metrics for a specific set of nodes (''' + _sub('kp-info') + ''') or finds a set of nodes of size `k` that has the optimal or the best score (''' + _sub('kp-finder') + ''')'''+ Style.RESET_ALL, 
+		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle keyplayer ''' + Fore.MAGENTA + '''kp-info''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {node-list} [optional outdir]\n''' + Style.RESET_ALL +  '''  ''' + _sub('kp-info') + ''' : Compute individual key-player metrics for a selected set of nodes
+		\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle keyplayer ''' + Fore.MAGENTA + '''kp-finder''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -k {k-size} [optional outdir]\n''' + Style.RESET_ALL +  '''  ''' + _sub('kp-finder') + ''' : Find the optimal or the best set of size \'k\' for a given key-player index'''), formatter_class=argparse.RawDescriptionHelpFormatter)
 	keyplayer.add_argument(dest='subcommand', choices=['kp-info', 'kp-finder'], help='''Subcommand to run, right after keyplayer''')
 	keyplayer.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	keyplayer.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	keyplayer.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	keyplayer.add_argument('-nh', '--NoHeader', action='store_true', help='''\n\n-[optional] Use this flag if your file doesn\'t have an header''', required=False)
+	keyplayer.add_argument('-nh', '--NoHeader', action='store_true', help='''\n\n-[optional] Use this flag if your file doesn\'t have a header''', required=False)
 	keyplayer.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	keyplayer.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	keyplayer.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -231,15 +257,15 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 	# ---- set ----
-	setop = subparsers.add_parser('set',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'set ' + Fore.MAGENTA + '{union | intersection | difference}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]'+  Style.RESET_ALL, help='''Performs set operations ('union', 'intersection', 'difference') between two networks using graph logical operations''', 
-		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle set union'''+ Fore.CYAN + Style.BRIGHT + ''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  union : Return a resulting merged graph of the original two networks, marking the common nodes among them along with their common connecting edges \n\n''' 
-			+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle set intersection''' + Fore.CYAN + Style.BRIGHT +''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  intersection : Return only the common nodes and their connecting edges among the two graphs of interest \n\n''' 
-			+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle set difference'''  + Fore.CYAN + Style.BRIGHT + ''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  difference : Perform the difference between the two input graphs. NOTE: the difference among graphs is not reciprocal'''), formatter_class=argparse.RawDescriptionHelpFormatter)
+	setop = subparsers.add_parser('set',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED +'set ' + Fore.MAGENTA + '{union | intersection | difference}' +   Fore.CYAN  + ' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]'+  Style.RESET_ALL, help='''Performs set operations between two networks: ''' + _sub('union') + ''', ''' + _sub('intersection') + ''', ''' + _sub('difference'), 
+		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle set ''' + Fore.MAGENTA + '''union'''+ Fore.CYAN + Style.BRIGHT + ''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  ''' + _sub('union') + ''' : Return a resulting merged graph of the original two networks, marking the common nodes among them along with their common connecting edges\n\n''' 
+			+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle set ''' + Fore.MAGENTA + '''intersection''' + Fore.CYAN + Style.BRIGHT +''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  ''' + _sub('intersection') + ''' : Return only the common nodes and their connecting edges among the two graphs of interest\n\n''' 
+			+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle set ''' + Fore.MAGENTA + '''difference'''  + Fore.CYAN + Style.BRIGHT + ''' -t {fileType} -i {input_file} [optional parameters] -i2 {input_file2} [optional outdir]\n''' + Style.RESET_ALL + '''  ''' + _sub('difference') + ''' : Perform the difference between the two input graphs. NOTE: the difference among graphs is not reciprocal'''), formatter_class=argparse.RawDescriptionHelpFormatter)
 	setop.add_argument(dest='subcommand', choices=['union', 'intersection', 'difference'], help='''Subcommand to run, right after set''')
 	setop.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	setop.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	setop.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	setop.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	setop.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	setop.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	setop.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	setop.add_argument('-r', '--remove', action='store', help='-[optional] Select the node/nodes to be removed from the graph (ex. A,B,C)', required=False)
@@ -252,7 +278,7 @@ def create_parser() -> argparse.ArgumentParser:
 	
 
 	# ---- convert ----
-	convert = subparsers.add_parser('convert',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'convert' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -to {fileType2} -fo {output_name} [optional outdir]' +  Style.RESET_ALL, help='''Converts a network file format to another one ''', 
+	convert = subparsers.add_parser('convert',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'convert' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -to {fileType2} -fo {output_name} [optional outdir]' +  Style.RESET_ALL, help='''Converts a network file format to another one''', 
 		description=Fore.RED + Style.BRIGHT +'''\nPossible combinations''' + Fore.CYAN + ''' (-t {fileType} | -to {fileType2})''' + Style.RESET_ALL + ''':\n · AdjMatrix and EdgeList (and viceversa)
 	· AdjMatrix and Sif (and viceversa)
 	· AdjMatrix and Dot (and viceversa)
@@ -262,7 +288,7 @@ def create_parser() -> argparse.ArgumentParser:
 	convert.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	convert.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	convert.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	convert.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	convert.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	convert.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	convert.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	convert.add_argument('-r', '--remove', action='store', help='-[optional] Select the node/nodes to be removed from the graph (ex. A,B,C)', required=False)
@@ -272,16 +298,16 @@ def create_parser() -> argparse.ArgumentParser:
 	convert._optionals.title = Fore.CYAN + Style.BRIGHT + "Arguments" + Style.RESET_ALL
 
 	# ---- communities ----
-	community = subparsers.add_parser('communities',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'communities' + Fore.MAGENTA + ' {fastgreedy | infomap | leading-eigenvector | random-walk | percolation}' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} [-nc {NUMBERCOMMUNITIES} | -steps {STEPS}] [optional outdir]' + Style.RESET_ALL, help='''Finds communities within a graph using several community-finding algorithms''', 
-		description=textwrap.dedent(Fore.YELLOW + '''Detects communities of tightly connected nodes within a graph by means of different modular decomposition algorithms\n\n''' + Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities fastgreedy''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -nc {NUMBERCOMMUNITIES} [optional outdir]\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities infomap''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} [optional outdir]\n\n'''
-		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities leading-eigenvector''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -nc {NUMBERCOMMUNITIES} [optional outdir]\n\n''' + Style.RESET_ALL
-		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities random_walk''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -steps {STEPS} [optional outdir]\n\n''' + Style.RESET_ALL
-		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities percolation''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -k {COMMUNITYSIZE} [optional outdir]\n''' + Style.RESET_ALL,), formatter_class=argparse.RawDescriptionHelpFormatter)
+	community = subparsers.add_parser('communities',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'communities' + Fore.MAGENTA + ' {fastgreedy | infomap | leading-eigenvector | random-walk | percolation}' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} [-nc {NUMBERCOMMUNITIES} | -steps {STEPS}] [optional outdir]' + Style.RESET_ALL, help='''Finds communities within a graph with one of five algorithms: ''' + ', '.join(_sub(a) for a in ('fastgreedy', 'infomap', 'leading-eigenvector', 'random-walk', 'percolation')), 
+		description=textwrap.dedent(Fore.YELLOW + '''Detects communities of tightly connected nodes within a graph by means of different modular decomposition algorithms\n\n''' + Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities ''' + Fore.MAGENTA + '''fastgreedy''' +  Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -nc {NUMBERCOMMUNITIES} [optional outdir]\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities ''' + Fore.MAGENTA + '''infomap''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} [optional outdir]\n\n'''
+		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities ''' + Fore.MAGENTA + '''leading-eigenvector''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -nc {NUMBERCOMMUNITIES} [optional outdir]\n\n''' + Style.RESET_ALL
+		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities ''' + Fore.MAGENTA + '''random-walk''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -n {MINNODES} -N {MAXNODES} -c {MINCOMPONENTS} -C {MAXCOMPONENTS} -steps {STEPS} [optional outdir]\n\n''' + Style.RESET_ALL
+		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle communities ''' + Fore.MAGENTA + '''percolation''' +  Fore.CYAN  + ''' -t {fileType} -i {input_file} [optional parameters] -k {COMMUNITYSIZE} [optional outdir]\n''' + Style.RESET_ALL,), formatter_class=argparse.RawDescriptionHelpFormatter)
 	community.add_argument(dest='subcommand', choices=['fastgreedy','infomap','leading-eigenvector','random-walk','percolation'], help='''Subcommand to run, right after communities''')
 	community.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	community.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	community.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	community.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	community.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	community.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	community.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	community.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -304,7 +330,7 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 	# ---- extract ----
-	extract = subparsers.add_parser('extract',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'extract' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] [-l | -l -n N | -n N | -sc N | -nl NODES] [optional outdir]' + Style.RESET_ALL , help='''Return different components from the graph (suggested to use when the graph is fragmented)''', 
+	extract = subparsers.add_parser('extract',usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'extract' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] [-l | -l -n N | -n N | -sc N | -nl NODES] [optional outdir]' + Style.RESET_ALL , help='''Extracts components from a fragmented graph, chosen by size or by the nodes they hold''', 
 		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n'''
 		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle extract''' + Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -l [optional outdir]\n''' + Style.RESET_ALL + '''   keeps the largest component\n\n'''
 		+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle extract''' + Fore.CYAN + ''' -t {fileType} -i {input_file} [optional parameters] -l -n {N} [optional outdir]\n''' + Style.RESET_ALL + '''   keeps the N largest components\n\n'''
@@ -315,7 +341,7 @@ def create_parser() -> argparse.ArgumentParser:
 	extract.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	extract.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	extract.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	extract.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	extract.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	extract.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	extract.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	extract.add_argument('-r', '--remove', action='store', help='-[optional] Select the node/nodes to be removed from the graph (ex. A,B,C)', required=False)
@@ -329,8 +355,8 @@ def create_parser() -> argparse.ArgumentParser:
 	extract._optionals.title = "Arguments"
 
 	# ---- generate ----
-	generate = subparsers.add_parser('generate',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'generate' + Fore.MAGENTA + ' {erdos-renyi | tree | barabasi | watts-strogatz | lattice}' + Fore.CYAN + ' -t {fileType} [model parameters] [-o outdir]' + Style.RESET_ALL, help='''Generates an undirected network from a random or regular model and writes it in the chosen format''', 
-		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate erdos-renyi''' +  Fore.CYAN + ''' -t {fileType} -n {nodes} (-e {edges} | -p {probability}) [-l]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate tree''' +  Fore.CYAN  + ''' -t {fileType} -n {nodes} -c {children}\n\n''' + Style.RESET_ALL	+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate barabasi''' +  Fore.CYAN + ''' -t {fileType} -n {nodes} -a {edges per new node} [-i {implementation}]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate watts-strogatz''' +  Fore.CYAN + ''' -t {fileType} -s {size} -nei {nei} -p {probability} [-dim {dimensions}] [-l] [-m]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate lattice''' +  Fore.CYAN + ''' -t {fileType} -dim {size per dimension, ex. 4,4} [-nei {nei}] [-circ]\n\n''' + Style.RESET_ALL + '''The file is named after the model and its size, ex. erdos_renyi_n100_e250.tsv.''' ), formatter_class=argparse.RawDescriptionHelpFormatter)
+	generate = subparsers.add_parser('generate',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'generate' + Fore.MAGENTA + ' {erdos-renyi | tree | barabasi | watts-strogatz | lattice}' + Fore.CYAN + ' -t {fileType} [model parameters] [-o outdir]' + Style.RESET_ALL, help='''Generates an undirected network from a random or regular model (''' + ', '.join(_sub(m) for m in ('erdos-renyi', 'tree', 'barabasi', 'watts-strogatz', 'lattice')) + ''') and writes it in the chosen format''', 
+		description=textwrap.dedent(Fore.RED + Style.BRIGHT +'''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate ''' + Fore.MAGENTA + '''erdos-renyi''' +  Fore.CYAN + ''' -t {fileType} -n {nodes} (-e {edges} | -p {probability}) [-l]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate ''' + Fore.MAGENTA + '''tree''' +  Fore.CYAN  + ''' -t {fileType} -n {nodes} -c {children}\n\n''' + Style.RESET_ALL	+ Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate ''' + Fore.MAGENTA + '''barabasi''' +  Fore.CYAN + ''' -t {fileType} -n {nodes} -a {edges per new node} [-i {implementation}]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate ''' + Fore.MAGENTA + '''watts-strogatz''' +  Fore.CYAN + ''' -t {fileType} -s {size} -nei {nei} -p {probability} [-dim {dimensions}] [-l] [-m]\n\n''' + Style.RESET_ALL + Fore.GREEN + Style.BRIGHT + ''' · pyntacle generate ''' + Fore.MAGENTA + '''lattice''' +  Fore.CYAN + ''' -t {fileType} -dim {size per dimension, ex. 4,4} [-nei {nei}] [-circ]\n\n''' + Style.RESET_ALL + '''The file is named after the model and its size, ex. erdos_renyi_n100_e250.tsv.''' ), formatter_class=argparse.RawDescriptionHelpFormatter)
 	generate.add_argument(dest='subcommand', choices=['erdos-renyi', 'tree', 'barabasi', 'watts-strogatz', 'lattice'], help='''Subcommand to run, right after generate''')
 	generate.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] Format of the network file to write', required=True)
 	generate.add_argument('-n','--numberNodes', action='store', type=_pos_int, help='erdos-renyi, tree, barabasi: number of nodes', default=None)
@@ -350,12 +376,12 @@ def create_parser() -> argparse.ArgumentParser:
 	generate._positionals.title = Fore.MAGENTA + Style.BRIGHT + "Subcommand" + Style.RESET_ALL
 
 	# ---- mesoscale ----
-	mesoscale = subparsers.add_parser('mesoscale',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'mesoscale' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -k {steps} -th {threshold_increment} ' +  Style.RESET_ALL, help='''Computes mesoscale metrics for all nodes of the given input graph''', 
+	mesoscale = subparsers.add_parser('mesoscale',usage=Fore.GREEN + Style.BRIGHT +'pyntacle ' + Fore.RED +'mesoscale' + Fore.CYAN + ' -t {fileType} -i {input_file} [optional parameters] -k {steps} -th {threshold_increment}' +  Style.RESET_ALL, help='''Computes mesoscale metrics for all nodes of the given input graph''', 
 		description=Fore.RED + Style.BRIGHT +'''Metrics:\n''' + Fore.GREEN + Style.BRIGHT + ''' · Generalized Topological Overlap Measure (GTOM):''' + Style.RESET_ALL +  Fore.CYAN + ''' A measure of neighborhood similarity between all pairs of nodes in a graph. GTOM assigns a value in the range [0,1], this occurs when the neighborhoods of two nodes are identical or one is a subset of the other.\n\n'''  + Fore.GREEN + Style.BRIGHT + ''' · Topological Importance (TI): ''' + Style.RESET_ALL +  Fore.CYAN + '''TI of a node measures its influence in a network through k-step structural propagation. It is computed as the row sum of the k-th power of the edge effect matrix, capturing indirect interactions up to path length k.\n\n'''  + Fore.GREEN + Style.BRIGHT + ''' · Weighted Topological Importance (WI):''' + Style.RESET_ALL +  Fore.CYAN + ''' similar to TI it measures a node's influence in a network by accounting for both the strength and reach of its interactions.\n\n'''  + Fore.GREEN + Style.BRIGHT + ''' · Species Topological Overlap (STO):''' + Style.RESET_ALL +  Fore.CYAN + ''' quantifies pairwise structural similarity based on shared 1-step effects, extended to kk-step propagation. A threshold θθ is applied to filter out weak overlaps.''' + Style.RESET_ALL, formatter_class=argparse.RawDescriptionHelpFormatter)
 	mesoscale.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	mesoscale.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	mesoscale.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	mesoscale.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	mesoscale.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	mesoscale.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	mesoscale.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	mesoscale.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -377,7 +403,7 @@ def create_parser() -> argparse.ArgumentParser:
 	percolation.add_argument('-t', '--fileType', action='store', type=str, choices = ["matrix", "edgelist", "sif", "dot"], help='-[required] File type', required=True)
 	percolation.add_argument('-i', '--inputFile', action='store', help='-[required] Specify the input file name', required=True)
 	percolation.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input file (ex. \',\'); detected automatically if omitted', required=False)
-	percolation.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have an header', required=False)
+	percolation.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your file doesn\'t have a header', required=False)
 	percolation.add_argument('-d', '--directed', action='store_true', help='-[optional] Use this flag if your graph is directed', required=False)
 	percolation.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your graph is weighted', required=False)
 	percolation.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength, e.g. |r| or a count) or signed (a signed strength, e.g. a correlation: the magnitude is used, the sign is kept). Negative weights require signed', required=False)
@@ -401,8 +427,8 @@ def create_parser() -> argparse.ArgumentParser:
 
 	# ---- multilayer ----
 	multilayer = subparsers.add_parser('multilayer', allow_abbrev=False, usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'multilayer ' + Fore.MAGENTA + '{describe | versatility | keyplayer | communities | percolation}' + Fore.CYAN + ' -t {fileType} -i1 {layer1} -i2 {layer2} [-i3 {layer3}] [optional parameters] [optional outdir]' + Style.RESET_ALL,
-		help='''Analyses 2 or 3 networks on the same nodes (layers) as one multilayer network: layer comparison and coupling (describe), versatility, key players, communities and percolation''',
-		description=Fore.RED + Style.BRIGHT + '''Subcommands:\n''' + Fore.GREEN + Style.BRIGHT + ''' · describe:''' + Style.RESET_ALL + ''' each layer, each pair of layers (edge overlap, degree and distance correlation, spectral distance), structural reducibility and the coupling omega* above which the layers behave as one network\n''' + Fore.GREEN + Style.BRIGHT + ''' · versatility:''' + Style.RESET_ALL + ''' one row per node: degree in each layer, overlapping degree, participation, eigenvector/Katz/PageRank versatility, harmonic closeness on the multilayer distance\n''' + Fore.GREEN + Style.BRIGHT + ''' · keyplayer:''' + Style.RESET_ALL + ''' the k nodes whose removal most raises the distance fragmentation dF on the multilayer distance (-k), or the dF of a given set (-n)\n''' + Fore.GREEN + Style.BRIGHT + ''' · communities:''' + Style.RESET_ALL + ''' communities of the replicas by the multilayer modularity of Mucha et al. 2010, Louvain\n''' + Fore.GREEN + Style.BRIGHT + ''' · percolation:''' + Style.RESET_ALL + ''' largest component of every layer, of the aggregate and largest viable cluster as nodes are removed\n\n''' + '''Nodes are matched by name; a node absent from a layer file is isolated in that layer. The multilayer distance between two nodes is the shortest path between any of their replicas, where changing layer costs -c.''',
+		help='''Analyzes 2 or 3 networks on the same nodes (layers) as one multilayer network: ''' + _sub('describe') + ''' (layer comparison and coupling), ''' + ', '.join(_sub(a) for a in ('versatility', 'keyplayer', 'communities', 'percolation')),
+		description=Fore.RED + Style.BRIGHT + '''Subcommands:\n''' + ''' · ''' + _sub('describe') + ''':''' + ''' each layer, each pair of layers (edge overlap, degree and distance correlation, spectral distance), structural reducibility and the coupling omega* above which the layers behave as one network\n''' + ''' · ''' + _sub('versatility') + ''':''' + ''' one row per node: degree in each layer, overlapping degree, participation, eigenvector/Katz/PageRank versatility, harmonic closeness on the multilayer distance\n''' + ''' · ''' + _sub('keyplayer') + ''':''' + ''' the k nodes whose removal most raises the distance fragmentation dF on the multilayer distance (-k), or the dF of a given set (-n)\n''' + ''' · ''' + _sub('communities') + ''':''' + ''' communities of the replicas by the multilayer modularity of Mucha et al. 2010, Louvain\n''' + ''' · ''' + _sub('percolation') + ''':''' + ''' largest component of every layer, of the aggregate and largest viable cluster as nodes are removed\n\n''' + '''Nodes are matched by name; a node absent from a layer file is isolated in that layer. The multilayer distance between two nodes is the shortest path between any of their replicas, where changing layer costs -c.''',
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	multilayer.add_argument(dest='subcommand', choices=['describe', 'versatility', 'keyplayer', 'communities', 'percolation'], help='Select the analysis')
 	multilayer.add_argument('-t', '--fileType', action='store', type=str, choices=["matrix", "edgelist", "sif", "dot"], help='-[required] File type of the layers (all layers share it)', required=True)
@@ -411,13 +437,15 @@ def create_parser() -> argparse.ArgumentParser:
 	multilayer.add_argument('-i3', '--input3', action='store', default=None, help='-[optional] Third layer', required=False)
 	multilayer.add_argument('--names', action='store', default=None, help='-[optional] Comma-separated layer names, one per layer (default L1,L2,L3)', required=False)
 	multilayer.add_argument('-s', '--sep', action='store', type=str, help='-[optional] Column separator of the input files (ex. \',\'); detected automatically if omitted', required=False)
-	multilayer.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your files don\'t have an header', required=False)
+	multilayer.add_argument('-nh', '--NoHeader', action='store_true', help='-[optional] Use this flag if your files don\'t have a header', required=False)
 	multilayer.add_argument('-w', '--weight', action='store_true', help='-[optional] Use this flag if your layers are weighted', required=False)
 	multilayer.add_argument('-wt', '--weight-type', dest='weightType', action='store', choices=['distance', 'affinity', 'signed'], default='distance', help='-[optional] With -w, what the weights are: distance (a length, the default), affinity (a tie strength) or signed (a signed strength: the magnitude is used). Spectral measures read the strength, distances the length', required=False)
 	multilayer.add_argument('-dt', '--distance-transform', dest='distanceTransform', action='store', choices=['inverse', 'one-minus', 'neglog'], default='inverse', help='-[optional] With -w and an affinity or signed weight type, how a strength a becomes a length: inverse 1/a (default), one-minus 1-a or neglog -ln(a)', required=False)
 	multilayer.add_argument('--omega', action='store', type=_nonneg_float, default=1.0, help='-[optional] Coupling between the replicas of a node in the supra-adjacency matrix (default=1); omega* is always reported', required=False)
 	multilayer.add_argument('-c', '--switch-cost', dest='switch_cost', action='store', type=_nonneg_float, default=1.0, help='-[optional] Length of a change of layer in the multilayer distance: 0 merges the layers, inf forbids changing layer (default=1)', required=False)
-	multilayer.add_argument('--normalise', action='store', choices=['none', 'lmax'], default='none', help='-[optional] lmax divides each layer by its largest eigenvalue before coupling, so that no layer dominates the spectral measures (default=none)', required=False)
+	multilayer.add_argument('--normalize', action='store', choices=['none', 'lmax'], default='none', help='-[optional] lmax divides each layer by its largest eigenvalue before coupling, so that no layer dominates the spectral measures (default=none)', required=False)
+	# the British spelling of the first release, kept so that commands already written keep working
+	multilayer.add_argument('--normalise', dest='normalize', choices=['none', 'lmax'], default=argparse.SUPPRESS, help=argparse.SUPPRESS)
 	subML = multilayer.add_mutually_exclusive_group()
 	subML.add_argument('-k', '--k_size', action='store', type=_pos_int, default=2, help='-[keyplayer] Size of the node set to search (default=2)')
 	subML.add_argument('-n', '--nodes', action='store', default=None, help='-[keyplayer] Comma-separated node set to score instead of searching')
@@ -435,21 +463,21 @@ def create_parser() -> argparse.ArgumentParser:
 	multilayer._positionals.title = Fore.MAGENTA + Style.BRIGHT + "Subcommand" + Style.RESET_ALL
 
 	# ---- omics ----
-	omics = subparsers.add_parser('omics', allow_abbrev=False, usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + '{transcriptomics | metagenomics}' + Fore.CYAN + ' -i {matrix} (-m {metadata} --group-col {column} | --tcga) -o {outdir} [optional parameters]' + Style.RESET_ALL + '\n       ' + Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + 'metagenomics --method toposcore' + Fore.CYAN + ' -i {abundances} -m {metadata} (--time {column} --event {column} | --group-col {column} --groups {unfavourable},{favourable}) -o {outdir} [optional parameters]' + Style.RESET_ALL + '\n       ' + Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + 'metagenomics --method toposcore' + Fore.CYAN + ' -i {abundances} --signature {file} --cutoffs {low},{high} -o {outdir} [optional parameters]' + Style.RESET_ALL,
-		help='''Builds one network per sample group from a raw count (transcriptomics) or abundance (metagenomics) matrix, ready for the other Pyntacle commands, or a TOPOSCORE signature and score (metagenomics --method toposcore). Needs: pip install scikit-learn statsmodels''',
-		description=Fore.RED + Style.BRIGHT + '''Pipelines:\n''' + Fore.GREEN + Style.BRIGHT + ''' · transcriptomics:''' + Style.RESET_ALL + Fore.CYAN + ''' raw counts (or log2(count+1)) -> median-of-ratios -> GMM gene selection -> expression gate -> Ledoit-Wolf partial correlations -> permutation FDR.\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · metagenomics:''' + Style.RESET_ALL + Fore.CYAN + ''' relative abundances or read counts -> prevalence panel -> closure, multiplicative replacement, CLR -> graphical lasso with StARS (--method glasso, the default).\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · metagenomics --method toposcore:''' + Style.RESET_ALL + Fore.CYAN + ''' TOPOSCORE (Derosa et al. 2024, Cell 187:3373-3389, doi:10.1016/j.cell.2024.05.029). Each taxon is dichotomised at its median relative abundance (present/absent when the median is 0) -> one Cox model per taxon (--time, --event) or Fisher's exact test against two groups (--group-col, --groups), kept when HR (or OR) <= 0.80 or >= 1.25 -> co-occurrence network: Fisher's exact test on presence/absence, edge = -log10(p) x sign(OR - 1), Bonferroni p <= 0.05 -> Ward clustering, Manhattan distance, 7 clusters -> risk clusters form SIG1, protective clusters SIG2 -> per sample S = (#SIG2 present/|SIG2| - #SIG1 present/|SIG1| + 1)/2 -> SIG1 if S <= LOW, SIG2 if S >= HIGH, cut-offs at local maxima of Youden's J -> gray zone: SIG2+ if 0 < Akkermansia muciniphila < 4.8%, SIG1+ otherwise. With --signature FILE --cutoffs LOW,HIGH an existing signature scores new samples; no outcome is needed.\n\n''' + Style.RESET_ALL + '''The edge list Weight is the signed partial correlation r (glasso) or the signed score -log10(p) x sign(OR - 1) (toposcore): analyse the networks with -w --weight-type signed.''',
+	omics = subparsers.add_parser('omics', allow_abbrev=False, usage=Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + '{transcriptomics | metagenomics}' + Fore.CYAN + ' -i {matrix} (-m {metadata} --group-col {column} | --tcga) -o {outdir} [optional parameters]' + Style.RESET_ALL + '\n       ' + Fore.GREEN + Style.BRIGHT + 'pyntacle ' + Fore.RED + 'omics ' + Fore.MAGENTA + 'metagenomics' + Fore.CYAN + ' --method toposcore -i {abundances} --signature {file} -o {outdir} [optional parameters]' + Style.RESET_ALL,
+		help='''Builds one network per sample group from a raw count (''' + _sub('transcriptomics') + ''') or abundance (''' + _sub('metagenomics') + ''') matrix, ready for the other Pyntacle commands, or scores samples with a published TOPOSCORE signature (''' + _sub('metagenomics') + ''' --method toposcore). Needs: pip install scikit-learn statsmodels''',
+		description=Fore.RED + Style.BRIGHT + '''Specific usage:\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle omics ''' + Fore.MAGENTA + '''transcriptomics''' + Fore.CYAN + ''' -i {counts} (-m {metadata} --group-col {column} | --tcga) -o {outdir} [optional parameters]\n''' + Style.RESET_ALL + '''  ''' + _sub('transcriptomics') + ''' : raw counts (or log2(count+1)) -> median-of-ratios -> GMM gene selection -> expression gate -> Ledoit-Wolf partial correlations -> permutation FDR; one network per sample group\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle omics ''' + Fore.MAGENTA + '''metagenomics''' + Fore.CYAN + ''' -i {abundances} -m {metadata} --group-col {column} -o {outdir} [optional parameters]\n''' + Style.RESET_ALL + '''  ''' + _sub('metagenomics') + ''' : relative abundances or read counts -> prevalence panel -> closure, multiplicative replacement, CLR -> graphical lasso with StARS (--method glasso, the default); one network per sample group\n\n''' + Fore.GREEN + Style.BRIGHT + ''' · pyntacle omics ''' + Fore.MAGENTA + '''metagenomics''' + Fore.CYAN + ''' --method toposcore -i {abundances} --signature {file} -o {outdir} [optional parameters]\n''' + Style.RESET_ALL + '''  ''' + _sub('metagenomics') + ''' --method toposcore : TOPOSCORE (Derosa et al. 2024, Cell 187:3373-3389, doi:10.1016/j.cell.2024.05.029) scores each sample with a published signature: S = (#SIG2 present/|SIG2| - #SIG1 present/|SIG1| + 1)/2 -> SIG1+ if S <= LOW, SIG2+ if S >= HIGH (--cutoffs, default the paper's 0.5351,0.7911) -> gray zone: SIG2+ if 0 < Akkermansia muciniphila < 4.8%, SIG1+ otherwise. With -m and an outcome (--time and --event, or --group-col and --groups) the report adds the ROC area of S. It also writes the network of the samples, each joined to its --knn nearest samples by Aitchison distance (taxa above --prevalence), and its figure colored by class\n\n''' + '''The edge list Weight of the networks is the signed partial correlation r: analyze them with -w --weight-type signed.''',
 		formatter_class=argparse.RawDescriptionHelpFormatter)
 	omics.add_argument(dest='subcommand', choices=['transcriptomics', 'metagenomics'], help='Select the pipeline')
 	omics.add_argument('-i', '--inputFile', required=True, help='-[required] Feature x sample matrix (or sample x feature: detected from the metadata ids). TSV, or CSV by extension; may be compressed')
-	omics.add_argument('-m', '--metadata', default=None, help='-[required unless --tcga or --signature] Sample metadata table, first column = sample id')
-	omics.add_argument('--group-col', default=None, help='-[required with -m, except with --method toposcore and --time] Metadata column with the sample group: one network per group; with --method toposcore, the column of the two outcome groups')
-	omics.add_argument('--groups', default=None, help='-[optional] Comma-separated group values to keep (default: all); with --method toposcore, exactly two, the unfavourable one first')
+	omics.add_argument('-m', '--metadata', default=None, help='-[required unless --tcga or --method toposcore] Sample metadata table, first column = sample id; with --method toposcore, optional: it holds the outcome (--time and --event, or --group-col and --groups) for the ROC area of S')
+	omics.add_argument('--group-col', default=None, help='-[required with -m, except with --method toposcore] Metadata column with the sample group: one network per group; with --method toposcore, the column of the two outcome groups')
+	omics.add_argument('--groups', default=None, help='-[optional] Comma-separated group values to keep (default: all); with --method toposcore, exactly two, the unfavorable one first')
 	omics.add_argument('-o', '--outdir', required=True, help='-[required] Output directory (created if missing)')
 	omics.add_argument('--prefix', default=None, help='-[optional] Output file prefix (default: input file name without extension)')
 	omics.add_argument('--sep', default=None, help='-[optional] Field separator of the matrix and the metadata (default: comma for .csv, tab otherwise)')
-	omics.add_argument('--covariates', default=None, help='-[optional] Comma-separated metadata columns regressed out of every feature, per group; with --method toposcore, added to every Cox model (needs --time and --event)')
+	omics.add_argument('--covariates', default=None, help='-[optional] Comma-separated metadata columns regressed out of every feature, per group (not with --method toposcore)')
 	omics.add_argument('--seed', type=_seed, default=None, help='-[optional] Random seed (default: 20260731 transcriptomics, 0 metagenomics); --method toposcore has no random step and refuses it')
-	omics.add_argument('--save-stages', action='store_true', help='-[optional] Also write the intermediate matrices (toposcore: the dichotomised taxa, 1 = above the median)')
+	omics.add_argument('--save-stages', action='store_true', help='-[optional] Also write the intermediate matrices (not with --method toposcore)')
 	omics.add_argument('--input-scale', choices=['auto', 'counts', 'log2p1'], default='auto', help='-[transcriptomics] Scale of the input values (default: detected)')
 	omics.add_argument('--tcga', action='store_true', help='-[transcriptomics] Groups from the TCGA barcodes (see --tcga-types), one sample per patient; replaces -m and --group-col')
 	omics.add_argument('--tcga-types', default='01:tumor,11:normal', help='-[transcriptomics] With --tcga: sample type codes to keep and their group names (default 01:tumor,11:normal)')
@@ -460,24 +488,20 @@ def create_parser() -> argparse.ArgumentParser:
 	omics.add_argument('--gate-min-genes', type=_pos_int, default=300, help='-[transcriptomics] Stop raising the gate below this many genes (default 300)')
 	omics.add_argument('--fdr', type=_fraction, default=0.001, help='-[transcriptomics] Edge FDR (default 0.001)')
 	omics.add_argument('--n-perm', type=_pos_int, default=3, help='-[transcriptomics] Permutations for the null (default 3)')
-	omics.add_argument('--rank', choices=['kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'species', 'strain'], default=None, help='-[metagenomics] Taxonomic rank to analyse when the feature ids are lineages (MetaPhlAn, QIIME 2)')
-	omics.add_argument('--prevalence', type=_prevalence, default=None, help="-[metagenomics] Prevalence threshold in (0, 1], or 'auto' (glasso only). Default: auto with glasso, 0.025 with toposcore")
+	omics.add_argument('--rank', choices=['kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'species', 'strain'], default=None, help='-[metagenomics] Taxonomic rank to analyze when the feature ids are lineages (MetaPhlAn, QIIME 2)')
+	omics.add_argument('--prevalence', type=_prevalence, default=None, help="-[metagenomics] Prevalence threshold in (0, 1], or 'auto' (glasso only). Default: auto with glasso; 0.15 with toposcore, for the taxa of the network of the samples")
 	omics.add_argument('--stars-beta', type=_stars_beta, default=0.10, help='-[metagenomics] StARS instability bound, in (0, 0.5) (default 0.10)')
 	omics.add_argument('--n-sub', type=_pos_int, default=50, help='-[metagenomics] StARS subsamples (default 50)')
 	omics.add_argument('--max-iter', type=_pos_int, default=200, help='-[metagenomics] Iteration limit of each graphical lasso fit; fits that reach it are counted in the report (default 200)')
-	omics.add_argument('--method', choices=['glasso', 'toposcore'], default='glasso', help='-[metagenomics] glasso: one network per group (default); toposcore: TOPOSCORE signature, network and score (Derosa et al. 2024)')
-	omics.add_argument('--time', default=None, help='-[toposcore] Metadata column with the survival time; with --event, the outcome is screened with Cox models (as in the paper). Same unit as --landmark')
+	omics.add_argument('--method', choices=['glasso', 'toposcore'], default='glasso', help='-[metagenomics] glasso: one network per group (default); toposcore: scores the samples with a published TOPOSCORE signature (Derosa et al. 2024), given with --signature')
+	omics.add_argument('--time', default=None, help='-[toposcore] Metadata column with the survival time; with --event, the report adds the ROC area of S for the endpoint at --landmark. Same unit as --landmark')
 	omics.add_argument('--event', default=None, help='-[toposcore] Metadata column with the event indicator: 1/0 or True/False (1 = event, e.g. death)')
-	omics.add_argument('--landmark', type=_pos_float, default=12.0, help='-[toposcore] Time that defines the endpoint of the cut-offs: event before it = unfavourable, follow-up reaching it = favourable, censored before it = not evaluable (default 12: the paper\'s OS12, in months)')
-	omics.add_argument('--hr-band', type=_band, default='0.80,1.25', help='-[toposcore] Taxa kept by the screen: HR (or OR with two groups) <= LOW or >= HIGH (default 0.80,1.25)')
-	omics.add_argument('--exclude', default=None, help="-[toposcore] Comma-separated taxa left out of the screen, or 'none' (default: Akkermansia muciniphila, Alistipes senegalensis, Bacteroides caccae, as in the paper)")
-	omics.add_argument('--edge-alpha', type=_fraction, default=0.05, help='-[toposcore] Bonferroni-corrected p-value of Fisher\'s exact test below which a co-occurrence edge is kept (default 0.05)')
-	omics.add_argument('--clusters', type=_pos_int, default=7, help='-[toposcore] Number of Ward clusters (default 7)')
-	omics.add_argument('--purity', type=_number(float, lambda x: 0.5 < x <= 1, "a number in (0.5, 1]"), default=0.90, help='-[toposcore] Share of risk (protective) taxa that makes a cluster part of SIG1 (SIG2); in (0.5, 1] (default 0.90)')
-	omics.add_argument('--cutoffs', type=_cutoffs, default=None, help='-[toposcore] S cut-offs LOW,HIGH: SIG1 if S <= LOW, SIG2 if S >= HIGH, gray zone between (default: the two highest local maxima of Youden\'s J; required with --signature)')
+	omics.add_argument('--landmark', type=_pos_float, default=12.0, help='-[toposcore] Time that defines the endpoint: event before it = unfavorable, follow-up reaching it = favorable, censored before it = not evaluable (default 12: the paper\'s OS12, in months)')
+	omics.add_argument('--cutoffs', type=_cutoffs, default=None, help='-[toposcore] S cut-offs LOW,HIGH: SIG1 if S <= LOW, SIG2 if S >= HIGH, gray zone between (default 0.5351,0.7911, the paper\'s)')
 	omics.add_argument('--rescue-taxon', default='Akkermansia muciniphila', help="-[toposcore] Taxon whose relative abundance splits the gray zone, or 'none' (default Akkermansia muciniphila)")
 	omics.add_argument('--rescue-range', type=_percent_range, default='0,4.8', help='-[toposcore] Gray-zone samples with LOW < rescue taxon %% < HIGH are SIG2+, the others SIG1+ (default 0,4.8)')
-	omics.add_argument('--signature', default=None, help='-[toposcore] Signature file (columns taxon, signature = SIG1 or SIG2), e.g. <prefix>_toposcore_signature.tsv: score the samples with it instead of building one')
+	omics.add_argument('--knn', type=_pos_int, default=5, help='-[toposcore] In the network of the samples, each sample is joined to its K nearest samples by Aitchison distance (default 5)')
+	omics.add_argument('--signature', default=None, help='-[required with --method toposcore] Signature file: columns taxon and signature (SIG1 or SIG2), e.g. the published signature of Derosa et al. 2024')
 	omics._optionals.title = Fore.CYAN + Style.BRIGHT + "Arguments" + Style.RESET_ALL
 	omics._positionals.title = Fore.MAGENTA + Style.BRIGHT + "Subcommand" + Style.RESET_ALL
 

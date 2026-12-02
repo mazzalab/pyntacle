@@ -1,4 +1,4 @@
-"""Compositional data: closure, zero replacement, centred log-ratio
+"""Compositional data: closure, zero replacement, centered log-ratio
 (Aitchison 1982; Martin-Fernandez et al. 2003). Same formulas as
 scikit-bio's closure / multi_replace / clr, without the dependency."""
 import numpy as np

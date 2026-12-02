@@ -68,7 +68,10 @@ The data section is a tab-separated table with one row per node:
        in that component. Equals Radiality on a connected network
    * - ``Clustering Coefficient``
      - Local clustering coefficient: fraction of node's neighbors that are also
-       neighbors of each other (``mode="zero"`` for isolated nodes)
+       neighbors of each other (``mode="zero"`` for isolated nodes). Edge
+       directions are ignored: on a directed network a reciprocal pair
+       (A->B, B->A) counts as one tie, whose strength under ``-w`` is the sum
+       of the two
    * - ``Eccentricity``
      - Maximum shortest-path distance from this node to any other node
    * - ``Eigenvector (Scaled)``

@@ -291,7 +291,7 @@ def report_path(proc):
     return next(l.split(": ", 1)[1] for l in proc.stdout.splitlines() if l.startswith("Report: "))
 
 
-def test_brute_force_group_closeness_honours_the_distance_type(tmp_path):
+def test_brute_force_group_closeness_honors_the_distance_type(tmp_path):
     # brute force used to score every -v as min
     fig8 = os.path.join(os.path.dirname(PKG_DIR), "examples", "figure_8.egl")
     scores = {}
@@ -440,8 +440,8 @@ def test_weighted_topological_importance_survives_an_isolated_node(tmp_path):
     assert "nan" not in weighted.lower() and "\t\t" not in weighted
 
 
-def test_group_betweenness_of_a_star_centre_is_one(tmp_path):
-    # every shortest path between two leaves crosses the centre; 1.3.2 reported 0.5
+def test_group_betweenness_of_a_star_center_is_one(tmp_path):
+    # every shortest path between two leaves crosses the center; 1.3.2 reported 0.5
     path = tmp_path / "star.tsv"
     path.write_text("N1\tN2\nH\tA\nH\tB\nH\tC\nH\tD\n")
     for engine in ["cython", "python"]:

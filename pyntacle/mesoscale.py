@@ -35,7 +35,7 @@ def gtom(graph, steps_m, verbose=False):
 
     A = np.array(graph.get_adjacency().data)
 
-    # GTOM is defined on the undirected graph: symmetrise a directed adjacency
+    # GTOM is defined on the undirected graph: symmetrize a directed adjacency
     if graph.is_directed():
         A = np.maximum(A, A.T)
 
@@ -59,7 +59,7 @@ def gtom(graph, steps_m, verbose=False):
         # compute the numerator
         numerator = np.dot(matrix_step, matrix_step.T) + A 
         
-        # find the minimum cardinality between the two sets of neighbours (use only the nodes that have links)
+        # find the minimum cardinality between the two sets of neighbors (use only the nodes that have links)
         row, col = np.nonzero(numerator)
         neigh_card = np.sum(matrix_step, axis=1)
         neigh_card = np.repeat(neigh_card.reshape(-1,1), num_nodes, axis=1)
@@ -129,7 +129,7 @@ def ti(graph, k, weighted=False, weight_attr="weight", threshold=0.0, verbose=Fa
 
     A = np.array(graph.get_adjacency().data)
 
-    # as in GTOM, a directed graph is analysed as undirected
+    # as in GTOM, a directed graph is analyzed as undirected
     if graph.is_directed():
         A = np.maximum(A, A.T)
         warn("topological importance is computed on the undirected graph")

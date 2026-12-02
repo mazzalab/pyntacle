@@ -4,7 +4,7 @@ Covers the bugs found in the sanity check:
   * the self-loop warning fired on every graph (inverted `== 0` guard);
   * the weighted / unweighted warning messages were swapped;
   * gtom() used the non-existent igraph attribute `graph.directed`;
-  * ti()/gtom() materialised a dense (k, n, n) cube when a running sum plus
+  * ti()/gtom() materialized a dense (k, n, n) cube when a running sum plus
     the last slice is all the algorithm needs.
 
 The golden values were captured from the pre-refactor implementation, so any
@@ -93,7 +93,7 @@ def test_gtom_accepts_plain_igraph():
 
 # --------------------------------------------------------------------------
 # directed input must be treated as undirected (documented mesoscale policy):
-# both metrics symmetrise the adjacency, so a directed graph gives the SAME
+# both metrics symmetrize the adjacency, so a directed graph gives the SAME
 # numbers as the same edges built undirected -- and both announce it.
 # --------------------------------------------------------------------------
 
@@ -126,7 +126,7 @@ def test_ti_weighted_directed_equals_undirected():
 
 def test_ti_directed_announces_undirected():
     # gtom already prints an undirected note; ti must too, so the directed
-    # user is told their graph was symmetrised.
+    # user is told their graph was symmetrized.
     edges = [(0, 1), (1, 2), (2, 0)]
     _, out = _run(ti, _g(edges, 3, directed=True), 2,
                   weighted=False, weight_attr=None, threshold=0.0)

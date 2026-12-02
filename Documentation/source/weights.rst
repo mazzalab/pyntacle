@@ -47,7 +47,7 @@ Weight types
 ------------
 
 ``--weight-type distance`` (default)
-   The weights are lengths: kilometres, costs, times.
+   The weights are lengths: kilometers, costs, times.
    Every weight must be positive. Strength-based measures use 1/w.
 
 ``--weight-type affinity``
@@ -115,7 +115,7 @@ can compute them. Pyntacle therefore refuses negative weights under
 ``distance`` and ``affinity`` and names the fix, instead of silently taking
 their absolute value (which earlier versions did).
 
-A network with negative ties can be analysed in three ways:
+A network with negative ties can be analyzed in three ways:
 
 1. **As an unsigned network** — ``--weight-type signed``: the strength of a tie
    is its magnitude, whatever its sign. This is how unsigned weighted
@@ -123,8 +123,8 @@ A network with negative ties can be analysed in three ways:
    this, keeps the sign and says, at every run, that the measures are
    computed on \|w\|.
 2. **As two layers** — split the edge list into positive and negative edges
-   and analyse each network on its own, when cooperation and antagonism are
-   expected to be organised differently.
+   and analyze each network on its own, when cooperation and antagonism are
+   expected to be organized differently.
 3. **With measures defined for signed networks** — for instance the PN
    centrality of `Everett & Borgatti 2014`_, in which negative ties lower a
    node's score. Pyntacle does not implement these.

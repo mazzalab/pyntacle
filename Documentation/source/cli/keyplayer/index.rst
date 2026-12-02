@@ -93,7 +93,7 @@ Options
      - bool
      - False
      - \ 
-     - Use this flag if your file doesn't have an header
+     - Use this flag if your file doesn't have a header
    * - ``-d``, ``--directed``
      - No
      - bool
@@ -286,7 +286,7 @@ that set, so the same seed gives the same result.
 Output files:
 
 - ``report_figure_8_keyplayer_finder_all_greedy.tsv`` — results table
-- ``figure_8_keyplayer_finder_all_greedy.svg`` — the network with each metric's set in its own colour; a node in several sets is drawn as nested discs. With ties only the first optimal set is drawn
+- ``figure_8_keyplayer_finder_all_greedy.svg`` — the network with each metric's set in its own color; a node in several sets is drawn as nested discs. With ties only the first optimal set is drawn
 - ``figure_8_keyplayer.html`` — interactive network report (D3): a metric
   dropdown auto-highlights that metric's key-player node set with its score;
   when brute force finds several optimal sets, the report says how many and

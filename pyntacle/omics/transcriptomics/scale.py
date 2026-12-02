@@ -1,6 +1,6 @@
 """Counts in, whatever the file holds.
 
-UCSC Xena distributes STAR counts as log2(count + 1); normalising those as if
+UCSC Xena distributes STAR counts as log2(count + 1); normalizing those as if
 they were counts is the silent error this module exists to prevent.
 """
 import numpy as np
@@ -25,11 +25,11 @@ def detect_scale(X):
         return "counts"
     if np.nanmax(v) <= LOG_MAX:
         if not _back_transforms_to_integers(v):
-            raise SystemExit("ERROR: the values look like log2(x + 1) of normalised data (TPM, FPKM): "
+            raise SystemExit("ERROR: the values look like log2(x + 1) of normalized data (TPM, FPKM): "
                              "2^x - 1 is not a count. Pass raw counts; for log2(expected_count + 1) "
                              "from RSEM, pass --input-scale log2p1.")
         return "log2p1"
-    raise SystemExit("ERROR: non-integer values above {}: the matrix looks normalised. "
+    raise SystemExit("ERROR: non-integer values above {}: the matrix looks normalized. "
                      "Pass raw counts, or --input-scale counts if they are.".format(LOG_MAX))
 
 

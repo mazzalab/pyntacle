@@ -212,24 +212,24 @@ def reducibility(ml):
             "best_layers": L - int(np.argmax(q))}
 
 
-def lambda2(ml, omega, normalise="none"):
-    return algebraic_connectivity(laplacian(ml.supra(omega, normalise)))
+def lambda2(ml, omega, normalize="none"):
+    return algebraic_connectivity(laplacian(ml.supra(omega, normalize)))
 
 
-def lambda2_curve(ml, grid, normalise="none"):
-    return [(float(o), lambda2(ml, o, normalise)) for o in grid]
+def lambda2_curve(ml, grid, normalize="none"):
+    return [(float(o), lambda2(ml, o, normalize)) for o in grid]
 
 
-def lambda2_mean(ml, normalise="none"):
+def lambda2_mean(ml, normalize="none"):
     """Algebraic connectivity of the mean layer Laplacian: the limit of lambda2 for large omega."""
-    return algebraic_connectivity(sum(laplacian(M) for M in ml.blocks(normalise)) / ml.L)
+    return algebraic_connectivity(sum(laplacian(M) for M in ml.blocks(normalize)) / ml.L)
 
 
-def omega_star(ml, normalise="none", lo=1e-4, hi=1e3, iters=30):
+def omega_star(ml, normalize="none", lo=1e-4, hi=1e3, iters=30):
     """Coupling at which lambda2 of the supra-Laplacian stops equalling L * omega
     (Radicchi & Arenas 2013). Bisection on log omega: 30 halvings of 7 decades
     leave a relative uncertainty below 2e-8."""
-    on_line = lambda o: abs(lambda2(ml, o, normalise) - ml.L * o) <= 1e-7 * ml.L * o
+    on_line = lambda o: abs(lambda2(ml, o, normalize) - ml.L * o) <= 1e-7 * ml.L * o
     if not on_line(lo):
         return lo
     if on_line(hi):
@@ -244,13 +244,13 @@ def omega_star(ml, normalise="none", lo=1e-4, hi=1e3, iters=30):
 # versatility and node table
 # ---------------------------------------------------------------------------
 
-def versatility(ml, omega, normalise="none", alpha=0.85, katz_damping=0.99):
+def versatility(ml, omega, normalize="none", alpha=0.85, katz_damping=0.99):
     """Eigenvector, Katz and PageRank versatility (De Domenico et al. 2015).
 
     Each is computed on the supra-adjacency, summed over the replicas of every
     node and divided by its maximum."""
     n, L = ml.n, ml.L
-    S = ml.supra(omega, normalise)
+    S = ml.supra(omega, normalize)
     x, lam = leading_eigvec(S)
     eig = x.reshape(L, n).sum(0)
     N = L * n
@@ -272,22 +272,22 @@ def versatility(ml, omega, normalise="none", alpha=0.85, katz_damping=0.99):
     return {"eigenvector": max_norm(eig), "katz": max_norm(katz), "pagerank": max_norm(pr)}
 
 
-def layer_dominance(ml, eig, normalise="none"):
+def layer_dominance(ml, eig, normalize="none"):
     """Spearman of eigenvector versatility with each layer's eigenvector and the aggregate's."""
     out = {}
-    for name, M in zip(ml.layer_names, ml.blocks(normalise)):
+    for name, M in zip(ml.layer_names, ml.blocks(normalize)):
         out[name] = spearman(eig, leading_eigvec(M)[0])
-    out["Aggregate"] = spearman(eig, leading_eigvec(sum(ml.blocks(normalise)))[0])
+    out["Aggregate"] = spearman(eig, leading_eigvec(sum(ml.blocks(normalize)))[0])
     return out
 
 
-def node_table(ml, omega, normalise="none", D=None, omega_s=None):
+def node_table(ml, omega, normalize="none", D=None, omega_s=None):
     """One row per node: layer degrees, overlapping degree, participation, versatility, closeness."""
     K = np.stack([(M > 0).sum(1) for M in ml.A], 1).astype(float)
     o = K.sum(1)
     with np.errstate(invalid="ignore", divide="ignore"):
         part = np.where(o > 0, ml.L / (ml.L - 1) * (1 - ((K / o[:, None]) ** 2).sum(1)), 0.0)
-    vers = versatility(ml, omega, normalise)
+    vers = versatility(ml, omega, normalize)
     df = pd.DataFrame({"Node": ml.names})
     for l, name in enumerate(ml.layer_names):
         df[f"Degree {name}"] = K[:, l].astype(int)
@@ -301,14 +301,14 @@ def node_table(ml, omega, normalise="none", D=None, omega_s=None):
     df["Katz versatility"] = vers["katz"]
     df["PageRank versatility"] = vers["pagerank"]
     if omega_s is not None:
-        df["Eigenvector versatility at omega*"] = versatility(ml, omega_s, normalise)["eigenvector"]
+        df["Eigenvector versatility at omega*"] = versatility(ml, omega_s, normalize)["eigenvector"]
     if D is not None:
         with np.errstate(divide="ignore"):
             inv = np.where(np.isfinite(D) & (D > 0), 1.0 / D, 0.0)
         np.fill_diagonal(inv, 0.0)
         df["Harmonic closeness"] = inv.sum(1) / (ml.n - 1)
     shared = sum((M > 0).astype(int) for M in ml.A) >= 2
-    df["Shared neighbours"] = shared.sum(1)
+    df["Shared neighbors"] = shared.sum(1)
     return df, vers
 
 

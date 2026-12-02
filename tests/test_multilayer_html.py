@@ -22,7 +22,7 @@ def tiny(names=("a", "b", "c", "d")):
 
 def base(ml):
     return {"layers": ml.layer_names, "files": ["l1.tsv", "l2.tsv"], "n": ml.n, "omega": 1.0,
-            "omega_star": 0.4, "c": 1.0, "normalise": "none", "weights": "unweighted",
+            "omega_star": 0.4, "c": 1.0, "normalize": "none", "weights": "unweighted",
             "missing": ml.missing(), "layer_table": pd.DataFrame({"Layer": ["L1", "L2"], "x": [1, 2], "y": [1, 2],
                                                                  "Edges": [3, 3]}),
             "layout": [[0, 0], [1, 0], [0, 1], [1, 1]], "edges": [e.tolist() for e in ml.edges]}

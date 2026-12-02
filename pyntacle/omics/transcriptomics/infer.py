@@ -9,7 +9,7 @@ import gc
 import numpy as np
 import pandas as pd
 
-from ..covariates import residualise
+from ..covariates import residualize
 
 N_RANKS = 800   # FDR evaluated on this many log-spaced edge ranks
 
@@ -19,11 +19,11 @@ def zscore_genes(df):
     return df.sub(df.mean(axis=1), axis=0).div(df.std(axis=1), axis=0).dropna()
 
 
-def standardised_samples(df, design=None):
+def standardized_samples(df, design=None):
     """Samples x genes array for lw_pcor, optionally with covariates regressed out."""
     X = zscore_genes(df).T
     if design is not None:
-        X = residualise(X, design.loc[X.index])
+        X = residualize(X, design.loc[X.index])
         X = ((X - X.mean()) / X.std()).dropna(axis=1)
     return X.values.astype(np.float64)
 

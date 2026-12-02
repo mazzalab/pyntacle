@@ -1,7 +1,7 @@
 multilayer
 ==========
 
-Analyses two or three networks on the same nodes as one multilayer network. Each
+Analyzes two or three networks on the same nodes as one multilayer network. Each
 input file is a layer: for example, patients joined by similar mutations, by
 similar expression and by similar microbiota. Nodes are matched by name; a node
 absent from a layer file is isolated in that layer. The definitions behind every
@@ -29,7 +29,7 @@ describe
 versatility
   One row per node: degree in each layer, overlapping degree, participation
   coefficient, eigenvector/Katz/PageRank versatility, eigenvector versatility
-  at ω*, harmonic closeness on the multilayer distance, neighbours shared by
+  at ω*, harmonic closeness on the multilayer distance, neighbors shared by
   two or more layers. Warns when eigenvector versatility follows a single
   layer.
 
@@ -42,7 +42,7 @@ keyplayer
 
 communities
   Communities of the replicas by the multilayer modularity of Mucha et al.,
-  optimised by Louvain. ``--scan`` repeats it over ω from 0.01 to 10.
+  optimized by Louvain. ``--scan`` repeats it over ω from 0.01 to 10.
 
 percolation
   Removes nodes by eigenvector versatility, overlapping degree, aggregate
@@ -64,7 +64,7 @@ The coupling and the multilayer distance
   layers (the distance on their union); ``inf`` forbids changing layer (the
   shortest of the layer distances).
 
-``--normalise lmax``
+``--normalize lmax``
   Divides each layer by its largest eigenvalue before coupling. Without it,
   the leading eigenvector of the supra-matrix concentrates on the layer with
   the largest eigenvalue, and eigenvector versatility ranks nodes as that layer
@@ -145,7 +145,7 @@ Options
      - bool
      - False
      - \ 
-     - Use this flag if your files don't have an header
+     - Use this flag if your files don't have a header
    * - ``-w``, ``--weight``
      - No
      - bool
@@ -176,7 +176,7 @@ Options
      - 1
      - \ 
      - Length of a change of layer in the multilayer distance: 0 merges the layers, inf forbids changing layer (default=1)
-   * - ``--normalise``
+   * - ``--normalize``
      - No
      - str
      - none
@@ -262,7 +262,7 @@ Every run writes, in ``-o`` (default: the directory of ``-i1``):
 
 - ``report_<name>_multilayer_<subcommand>.tsv``: the Pyntacle report. It
   starts with the layers, their files, edges and absent nodes, then ω, ω*,
-  ``-c`` and the normalisation, then one titled table per result.
+  ``-c`` and the normalization, then one titled table per result.
 - ``<name>_multilayer_<subcommand>.html``: an interactive page (skipped with
   ``--no-plot``). It has the network on a layout shared by the layers, a
   layer selector, and sortable tables. The network is drawn up to 2000
@@ -273,20 +273,22 @@ Every run writes, in ``-o`` (default: the directory of ``-i1``):
 Examples
 --------
 
-Three layers on the same patients; compare them and find ω*:
+Three layers on the same nodes, from ``examples/multilayer`` (run from the root of the repository); compare them and find ω*:
 
 .. code-block:: bash
 
    pyntacle multilayer describe -t edgelist \
-       -i1 layer_V.tsv -i2 layer_R.tsv -i3 layer_M.tsv --names V,R,M -o out/
+       -i1 examples/multilayer/layer_A.tsv -i2 examples/multilayer/layer_B.tsv \
+       -i3 examples/multilayer/layer_C.tsv --names A,B,C -o out/
 
 Versatility with each layer given the same weight:
 
 .. code-block:: bash
 
    pyntacle multilayer versatility -t edgelist \
-       -i1 layer_V.tsv -i2 layer_R.tsv -i3 layer_M.tsv --names V,R,M \
-       --normalise lmax -o out/
+       -i1 examples/multilayer/layer_A.tsv -i2 examples/multilayer/layer_B.tsv \
+       -i3 examples/multilayer/layer_C.tsv --names A,B,C \
+       --normalize lmax -o out/
 
 The best pair of key players on the multilayer distance, 4 threads, with a change
 of layer forbidden:
@@ -294,11 +296,13 @@ of layer forbidden:
 .. code-block:: bash
 
    pyntacle multilayer keyplayer -t edgelist \
-       -i1 layer_V.tsv -i2 layer_R.tsv -i3 layer_M.tsv -k 2 -c inf -np 4 -o out/
+       -i1 examples/multilayer/layer_A.tsv -i2 examples/multilayer/layer_B.tsv \
+       -i3 examples/multilayer/layer_C.tsv -k 2 -c inf -np 4 -o out/
 
 Communities at the default coupling and over a scan of ω:
 
 .. code-block:: bash
 
    pyntacle multilayer communities -t edgelist \
-       -i1 layer_V.tsv -i2 layer_R.tsv -i3 layer_M.tsv --scan --seed 1 -o out/
+       -i1 examples/multilayer/layer_A.tsv -i2 examples/multilayer/layer_B.tsv \
+       -i3 examples/multilayer/layer_C.tsv --scan --seed 1 -o out/

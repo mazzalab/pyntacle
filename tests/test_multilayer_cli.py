@@ -126,13 +126,22 @@ def test_engines_give_the_same_report(layers, tmp_path):
     assert ta == tb
 
 
-def test_dominance_warning_and_normalise(layers, tmp_path):
+def test_dominance_warning_and_normalize(layers, tmp_path):
     # weakly coupled, the leading eigenvector of the supra-matrix sits on the clique of layer 3
     proc = run("versatility", *args(layers, tmp_path / "a", "--no-plot", "--omega", "0.05"))
     assert proc.returncode == 0, proc.stderr
     assert "follows layer L3" in proc.stdout
-    proc = run("versatility", *args(layers, tmp_path / "b", "--no-plot", "--omega", "0.05", "--normalise", "lmax"))
+    proc = run("versatility", *args(layers, tmp_path / "b", "--no-plot", "--omega", "0.05", "--normalize", "lmax"))
     assert "follows layer" not in proc.stdout
+
+
+def test_the_british_normalise_still_works_and_is_hidden(layers, tmp_path):
+    proc = run("versatility", *args(layers, tmp_path / "uk", "--no-plot", "--omega", "0.05", "--normalise", "lmax"))
+    assert proc.returncode == 0, proc.stderr
+    assert "follows layer" not in proc.stdout
+    report = (tmp_path / "uk" / "report_layer1_multilayer_versatility.tsv").read_text()
+    assert "Layer normalization\tlmax" in report
+    assert "--normalise" not in run("--help").stdout
 
 
 def test_weighted_affinity_layers(tmp_path):
@@ -152,3 +161,20 @@ def test_scan_adds_the_omega_table(layers, tmp_path):
     proc = run("communities", *args(layers, out, "--scan", "--runs", "2", "--no-plot"))
     assert proc.returncode == 0, proc.stderr
     assert "Omega scan" in (out / "report_layer1_multilayer_communities.tsv").read_text()
+
+
+@pytest.mark.parametrize("omega, coherent", [("0.1", "20 of 30"), ("1", "30 of 30")])
+def test_the_example_layers_give_the_result_examples_readme_states(tmp_path, omega, coherent):
+    # below omega* = 0.13 layer C keeps its two groups and n11-n20 change community in it;
+    # at omega = 1 the coupling imposes one partition on the three layers
+    ex = os.path.join(REPO_ROOT, "examples", "multilayer")
+    proc = run("communities", "-t", "edgelist", *[x for i, L in enumerate("ABC", 1)
+                                                  for x in (f"-i{i}", os.path.join(ex, f"layer_{L}.tsv"))],
+               "--names", "A,B,C", "--omega", omega, "--seed", "1", "--no-plot", "-o", str(tmp_path))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    text = (tmp_path / "report_layer_A_multilayer_communities.tsv").read_text()
+    assert "Omega*\t0.1314" in text and "Communities\t3" in text
+    assert f"Coherent nodes\t{coherent}" in text
+    if omega == "0.1":
+        incoherent = sorted(l.split("\t")[0] for l in text.splitlines() if l.endswith("\tFalse"))
+        assert incoherent == [f"n{i}" for i in range(11, 21)]

@@ -22,7 +22,7 @@ def _ggm(n=300, p=40, seed=1):
 
 def test_lw_pcor_with_frozen_lambda_is_deterministic():
     df, _ = _ggm()
-    X = infer.standardised_samples(df)
+    X = infer.standardized_samples(df)
     a, iu, lam = infer.lw_pcor(X)
     b, _, _ = infer.lw_pcor(X, lam=lam)
     assert 0 <= lam <= 1 and np.array_equal(a, b)
@@ -30,7 +30,7 @@ def test_lw_pcor_with_frozen_lambda_is_deterministic():
 
 def test_permutation_fdr_recovers_planted_edges():
     df, truth = _ggm()
-    res = infer.permutation_fdr(infer.standardised_samples(df), n_perm=3, seed=7)
+    res = infer.permutation_fdr(infer.standardized_samples(df), n_perm=3, seed=7)
     edges = infer.edges_at_fdr(res, np.array(df.index), 0.01)
     found = {tuple(sorted(e)) for e in zip(edges["source"], edges["target"])}
     assert len(found & truth) >= 0.9 * len(truth)
@@ -41,7 +41,7 @@ def test_permutation_fdr_recovers_planted_edges():
         [e for e in zip(edges["source"], edges["target"]) if tuple(sorted(e)) in truth]].all()
 
 
-def test_gate_stops_when_low_expression_artefact_is_removed():
+def test_gate_stops_when_low_expression_artifact_is_removed():
     rng = np.random.default_rng(3)
     df, _ = _ggm(p=400)
     low = pd.DataFrame(rng.poisson(0.3, (100, 300)).astype(float),
@@ -71,8 +71,8 @@ def test_covariate_removes_confounded_edge():
         pc, iu, _ = infer.lw_pcor(X)
         i = int(np.argmax(np.abs(pc)))
         return {iu[0][i], iu[1][i]}, float(abs(pc[i]))
-    pair, strength = top_pair(infer.standardised_samples(df))
+    pair, strength = top_pair(infer.standardized_samples(df))
     assert pair == {0, 1}
-    pc, iu, _ = infer.lw_pcor(infer.standardised_samples(df, design))
+    pc, iu, _ = infer.lw_pcor(infer.standardized_samples(df, design))
     k = [i for i in range(len(pc)) if iu[0][i] == 0 and iu[1][i] == 1][0]
     assert abs(pc[k]) < strength / 3

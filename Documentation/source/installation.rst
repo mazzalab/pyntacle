@@ -84,7 +84,7 @@ The help lists the available commands:
    mesoscale        Computes mesoscale metrics
    percolation      Runs infection-percolation dynamics
    omics            Builds networks from raw omics matrices
-   multilayer       Analyses 2 or 3 layers on the same nodes as one network
+   multilayer       Analyzes 2 or 3 layers on the same nodes as one network
 
 ``python -m pyntacle`` is equivalent to ``pyntacle``.
 

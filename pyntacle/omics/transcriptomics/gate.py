@@ -9,14 +9,14 @@ import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-from .infer import lw_pcor, standardised_samples, zscore_genes
+from .infer import lw_pcor, standardized_samples, zscore_genes
 
 GRID = np.arange(0.0, 0.91, 0.05)
 
 
 def expression_bias_pvalue(df, design=None, top=100):
     genes = zscore_genes(df).index
-    X = standardised_samples(df.loc[genes], design)
+    X = standardized_samples(df.loc[genes], design)
     mean_expr = df.loc[genes].mean(axis=1).values
     pcor, iu, _ = lw_pcor(X)
     best = np.argsort(-np.abs(pcor))[:top]
