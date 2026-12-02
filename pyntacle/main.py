@@ -972,7 +972,7 @@ def main(args):
 
 	for label, path in written:
 		print(f"{label}: {path}")
-	print(Fore.GREEN + Style.BRIGHT + "Done!\n" + Style.RESET_ALL)
+	print(Fore.GREEN + Style.BRIGHT + "Done!" + Style.RESET_ALL + "\n")
 
 
 
