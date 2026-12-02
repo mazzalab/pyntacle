@@ -401,8 +401,10 @@ def get_connected_subgraph(grafo, giant=True):
 
 
 def warn(message):
-    """Print a warning in the one style every command uses."""
-    print(Fore.YELLOW + Style.BRIGHT + "WARNING: " + message + Style.RESET_ALL)
+    """Print a warning in the one style every command uses; each line closes
+    its color, so that a cut output leaves the terminal in its own colors."""
+    print("\n".join(Fore.YELLOW + Style.BRIGHT + line + Style.RESET_ALL
+                    for line in ("WARNING: " + message).split("\n")))
 
 
 def round_report(df):
