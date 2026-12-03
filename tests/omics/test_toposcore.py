@@ -112,39 +112,94 @@ def test_score_with_given_cutoffs_records_them_as_user():
     assert "endpoint" not in sc.columns                       # no outcome: scores only
 
 
-def test_sample_network_is_the_union_of_the_nearest_neighbors_by_aitchison_distance():
-    # brute force on a small table: closure, multiplicative replacement, CLR, Euclidean distance
-    from pyntacle.omics.metagenomics import coda
-    X, _ = planted(n=40, seed=3)
-    rel = tp._shares(X)
+def test_cooccurrence_is_fisher_on_presence_with_bonferroni():
+    # brute force: every pair, Fisher's exact test, -log10(p) x sign(ad - bc), Bonferroni over the pairs
+    from scipy.stats import fisher_exact
+    rng = np.random.default_rng(5)
+    base = rng.random(60) < 0.5
+    P = pd.DataFrame({"a": base, "b": base ^ (rng.random(60) < 0.1), "c": ~base ^ (rng.random(60) < 0.1),
+                      "d": rng.random(60) < 0.5})
+    edges, m, floored = tp.cooccurrence(P, alpha=0.05)
+    assert m == 6 and floored == 0
+    expected = {}
+    for i, x in enumerate(P.columns):
+        for y in P.columns[i + 1:]:
+            a = int((P[x] & P[y]).sum()); b = int(P[x].sum()) - a; c = int(P[y].sum()) - a; d = 60 - a - b - c
+            pv = fisher_exact([[a, b], [c, d]])[1]
+            if pv * 6 <= 0.05 and a * d != b * c:
+                expected[(x, y)] = (-np.log10(pv) * np.sign(a * d - b * c), a)
+    got = {(s_, t_): (sc, n) for s_, t_, sc, n in zip(edges["source"], edges["target"], edges["score"],
+                                                      edges["n_copresent"])}
+    assert got.keys() == expected.keys() and {("a", "b"), ("a", "c"), ("b", "c")} <= set(got)
+    for k in got:
+        assert got[k][0] == pytest.approx(expected[k][0]) and got[k][1] == expected[k][1]
+    assert got[("a", "b")][0] > 0 and got[("a", "c")][0] < 0          # co-occurrence, co-exclusion
+
+
+def test_signature_network_separates_the_planted_groups():
+    # planted: the Risk taxa appear together, the Prot taxa together, and the two groups exclude each other
+    X, _ = planted()
     prov = Provenance("metagenomics")
-    edges = tp.sample_network(rel, prov, prevalence=0.15, knn=3)
-    taxa = rel.columns[(rel > 0).mean() >= 0.15]
-    Z = coda.coda_transform(rel[taxa]).values
-    D = np.sqrt(((Z[:, None] - Z[None]) ** 2).sum(-1))
-    np.fill_diagonal(D, np.inf)
-    names = list(rel.index)
-    expected = {tuple(sorted((names[i], names[j]))) for i in range(len(names)) for j in np.argsort(D[i])[:3]}
-    assert {tuple(sorted(p)) for p in zip(edges["source"], edges["target"])} == expected
-    dist = {tuple(sorted((names[i], names[j]))): D[i, j] for i in range(len(names)) for j in range(len(names))}
-    assert np.allclose(edges["distance"], [dist[tuple(sorted(p))] for p in zip(edges["source"], edges["target"])])
-    w = 1 / (1 + edges["distance"])
-    assert np.allclose(edges["weight"], (w - w.min()) / (w.max() - w.min()) * 0.9 + 0.1)
+    edges, nodes, summary = tp.score(X, TRUE_SIGNATURE, prov=prov)["network"]
+    assert set(nodes.index) == set(TRUE_SIGNATURE.index)               # Noise and Akkermansia are not nodes
+    assert (nodes["signature"] == TRUE_SIGNATURE.reindex(nodes.index)).all()
+    for k in ("SIG1-SIG1", "SIG2-SIG2"):
+        assert summary.loc[k, "edges"] > 0 and summary.loc[k, "cooccurrence"] == summary.loc[k, "edges"]
+    assert summary.loc["SIG1-SIG2", "edges"] > 0
+    assert summary.loc["SIG1-SIG2", "coexclusion"] == summary.loc["SIG1-SIG2", "edges"]
+    assert summary["edges"].sum() == len(edges)
     rec = {v["name"]: v for v in prov.values}
-    assert rec["knn"]["value"] == 3 and rec["n_taxa"]["value"] == len(taxa)
+    assert rec["edge_alpha"]["value"] == 0.05 and rec["edge_alpha"]["kind"] == "default"
+    assert rec["n_tests"]["value"] == 16 * 15 // 2 and rec["n_taxa"]["value"] == 16
+    assert "network" not in tp.score(X, TRUE_SIGNATURE, prov=Provenance("metagenomics"), network=False)
 
 
-def test_sample_network_leaves_out_samples_without_network_taxa_and_lowers_k():
-    rel = pd.DataFrame({"a": [1, 0, 1, 1], "b": [0, 0, 1, 1], "c": [0, 1, 0, 0]}, index=list("wxyz"), dtype=float)
+def test_signature_network_leaves_out_undetected_taxa():
+    sig = pd.Series(["SIG1", "SIG1", "SIG2", "SIG2"], index=["r1", "r2", "p1", "p2"])
+    rel = pd.DataFrame({"r1": [1, 1, 0, 0], "r2": [1, 1, 0, 0], "p1": [0, 0, 1, 1], "p2": [0, 0, 0, 0],
+                        "x": [1, 1, 1, 1]}, index=list("wxyz"), dtype=float)
     prov = Provenance("metagenomics")
-    edges = tp.sample_network(rel, prov, prevalence=0.5, knn=5)       # c is below 50%: x carries no taxon
-    assert set(edges["source"]) | set(edges["target"]) == {"w", "y", "z"}
-    assert any("left out of the network" in w for w in prov.warnings)
-    assert any("--knn 5 lowered to 2" in w for w in prov.warnings)
+    edges, nodes, _ = tp.signature_network(rel, sig, prov, alpha=1.0)
+    assert list(nodes.index) == ["r1", "r2", "p1"] and nodes["n_present"].tolist() == [2, 2, 2]
+    assert any("detected in no sample" in w for w in prov.warnings)
+    prov = Provenance("metagenomics")
+    assert tp.signature_network(rel[["r1", "x"]], sig, prov) is None
+    assert any("at least 2 signature taxa" in w for w in prov.warnings)
+
+
+def test_figure_tells_drawn_from_detected_taxa(tmp_path):
+    nodes = pd.DataFrame({"signature": ["SIG1", "SIG1", "SIG1", "SIG2"]}, index=["r1", "r2", "r3", "p1"])
+    edges = pd.DataFrame({"source": ["r1", "r1"], "target": ["r2", "p1"], "score": [2.0, -3.0]})
+    assert tp.legend_labels(edges, nodes) == ["SIG1: 2 drawn / 3 present", "SIG2: 1 drawn / 1 present",
+                                              "co-occurrence: 1 edge", "co-exclusion: 1 edge"]
+    edges.attrs.update(n_samples=10, alpha=0.05)
+    out = tp.draw_network(edges, nodes, str(tmp_path / "net"))
+    assert sorted(out) == ["figure_png", "figure_svg"] and all(os.path.getsize(p) > 0 for p in out.values())
+
+
+def test_network_layout_is_reproducible():
+    """igraph's layout draws from Python's random module: the same edges, in
+    any order (e.g. read back from the edge list), must give the same
+    positions whatever its state, and the state is left as found."""
+    import random
+    names = ["t{}".format(i) for i in range(12)]
+    pairs = [(names[i], names[(i + k) % 12]) for i in range(12) for k in (1, 3)]
+    edges = pd.DataFrame({"source": [a for a, _ in pairs], "target": [b for _, b in pairs],
+                          "score": [2.0 if k % 3 else -2.0 for k in range(len(pairs))]})
+    random.seed(1)
+    n1, xy1 = tp.network_layout(edges)
+    after = random.random()
+    random.seed(2)
+    n2, xy2 = tp.network_layout(edges)
+    assert n1 == n2 == sorted(names) and np.array_equal(xy1, xy2)
+    random.seed(1)
+    assert random.random() == after
+    shuffled = edges.sample(frac=1, random_state=3).rename(columns={"source": "target", "target": "source"})
+    assert np.array_equal(tp.network_layout(shuffled)[1], xy1)
 
 
 def test_the_module_builds_no_signature():
-    for name in ("build", "screen", "cooccurrence", "ward_clusters", "assign_signatures", "youden"):
+    for name in ("build", "screen", "dichotomise", "ward_clusters", "assign_signatures", "youden"):
         assert not hasattr(tp, name), name
 
 
@@ -168,9 +223,10 @@ def test_cli_scores_with_the_signature(tmp_path):
     ab, sig, out = str(tmp_path / "ab.tsv"), str(tmp_path / "sig.tsv"), tmp_path / "out"
     r = _run("-i", ab, "--signature", sig, "--rank", "species", "-o", str(out))
     assert r.returncode == 0, r.stderr + r.stdout
-    assert sorted(os.listdir(out)) == ["ab_report.json", "ab_report.tsv", "ab_toposcore_samples.graphml",
-                                       "ab_toposcore_samples.png", "ab_toposcore_samples.svg",
-                                       "ab_toposcore_samples.tsv", "ab_toposcore_scores.tsv"]
+    assert sorted(os.listdir(out)) == ["ab_report.json", "ab_report.tsv", "ab_toposcore_cooccurrence.graphml",
+                                       "ab_toposcore_cooccurrence.png", "ab_toposcore_cooccurrence.svg",
+                                       "ab_toposcore_cooccurrence.tsv", "ab_toposcore_cooccurrence_summary.tsv",
+                                       "ab_toposcore_scores.tsv"]
     report = pd.read_csv(out / "ab_report.tsv", sep="\t").set_index("name")
     assert report.loc["cutoffs", "value"] == "0.5351,0.7911" and report.loc["cutoffs", "kind"] == "default"
     sc = pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
@@ -211,7 +267,10 @@ def test_glasso_is_unchanged_by_the_new_method(tmp_path):
      "--landmark needs --time"),
     (["--signature", "SIG", "--n-sub", "5"], "only applies to --method glasso"),
     (["--signature", "SIG", "--seed", "1"], "only applies to --method glasso"),
-    (["--signature", "SIG", "--prevalence", "auto"], "--prevalence auto applies to --method glasso"),
+    (["--signature", "SIG", "--prevalence", "auto"], "--prevalence only applies to --method glasso"),
+    (["--signature", "SIG", "--prevalence", "0.2"], "--prevalence only applies to --method glasso"),
+    (["--signature", "SIG", "--knn", "4"], "unrecognized arguments: --knn"),
+    (["--signature", "SIG", "--edge-alpha", "0"], "a number in (0, 1]"),
     (["--signature", "SIG", "-m", "META", "--covariates", "age"], "only applies to the networks"),
     (["--signature", "SIG", "--save-stages"], "only applies to the networks"),
     (["--signature", "SIG", "--cutoffs", "0.7,1.2"], "0 <= LOW <= HIGH <= 1"),
@@ -228,21 +287,23 @@ def test_cli_refuses_wrong_options(tmp_path, extra, message):
     assert r.returncode != 0 and message in (r.stderr + r.stdout), r.stderr + r.stdout
 
 
-def test_cli_network_of_the_samples_carries_the_classes(tmp_path):
+def test_cli_cooccurrence_network_carries_the_signature(tmp_path):
     import igraph as ig
     _files(tmp_path)
     out = tmp_path / "out"
     r = _run("-i", str(tmp_path / "ab.tsv"), "--signature", str(tmp_path / "sig.tsv"), "--rank", "species",
-             "--knn", "4", "--prevalence", "0.2", "-o", str(out))
+             "--edge-alpha", "1", "-o", str(out))
     assert r.returncode == 0, r.stderr + r.stdout
-    g = ig.Graph.Read_GraphML(str(out / "ab_toposcore_samples.graphml"))
-    sc = pd.read_csv(out / "ab_toposcore_scores.tsv", sep="\t", index_col=0)
-    assert g.vcount() == len(sc) and min(g.degree()) >= 4
-    assert dict(zip(g.vs["name"], g.vs["toposcore"])) == sc["toposcore"].to_dict()
+    g = ig.Graph.Read_GraphML(str(out / "ab_toposcore_cooccurrence.graphml"))
+    sig = {tp.taxon_key(k): v for k, v in TRUE_SIGNATURE.items()}
+    assert g.vcount() == 16
+    assert dict(zip(g.vs["name"], g.vs["signature"])) == {n: sig[tp.taxon_key(n)] for n in g.vs["name"]}
     report = pd.read_csv(out / "ab_report.tsv", sep="\t").set_index("name")
-    assert report.loc["knn", "kind"] == "user" and report.loc["prevalence", "kind"] == "user"
-    net = pd.read_csv(out / "ab_toposcore_samples.tsv", sep="\t")
-    assert list(net.columns) == ["N1", "N2", "Weight"] and net["Weight"].between(0.1, 1).all()
+    assert report.loc["edge_alpha", "kind"] == "user"
+    net = pd.read_csv(out / "ab_toposcore_cooccurrence.tsv", sep="\t")
+    assert list(net.columns) == ["N1", "N2", "Weight"] and (net["Weight"] != 0).all()
+    summary = pd.read_csv(out / "ab_toposcore_cooccurrence_summary.tsv", sep="\t", index_col=0)
+    assert list(summary.index) == ["SIG1-SIG1", "SIG2-SIG2", "SIG1-SIG2"] and summary["edges"].sum() == len(net)
 
 
 def test_cli_toposcore_options_refused_with_glasso(tmp_path):
@@ -252,6 +313,6 @@ def test_cli_toposcore_options_refused_with_glasso(tmp_path):
                         "-o", str(tmp_path / "o")], capture_output=True, text=True)
     assert r.returncode != 0 and "--cutoffs only applies to --method toposcore" in r.stderr + r.stdout
     r = subprocess.run([sys.executable, MAIN, "omics", "metagenomics", "-i", str(tmp_path / "ab.tsv"),
-                        "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp", "--knn", "3",
+                        "-m", str(tmp_path / "meta.tsv"), "--group-col", "resp", "--edge-alpha", "0.01",
                         "-o", str(tmp_path / "o")], capture_output=True, text=True)
-    assert r.returncode != 0 and "--knn only applies to --method toposcore" in r.stderr + r.stdout
+    assert r.returncode != 0 and "--edge-alpha only applies to --method toposcore" in r.stderr + r.stdout

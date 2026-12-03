@@ -294,27 +294,36 @@ leaves it out of the AUC. Two groups (``--group-col`` with ``--groups``, the
 unfavorable group first, for example non-responders and responders) give the
 endpoint directly.
 
-Network of the samples
-~~~~~~~~~~~~~~~~~~~~~~
+Co-occurrence network
+~~~~~~~~~~~~~~~~~~~~~
 
-The paper builds no network of the samples; Pyntacle adds one, built with the
-rule of the patient networks of the Pyntacle paper. The taxa present in at
-least ``--prevalence`` of the samples (0.15) are closed, their zeros replaced
-multiplicatively (`Martín-Fernández et al. 2003`_) and transformed to
-centered log-ratios (`Aitchison 1982`_), as in the metagenomics pipeline. Each
-sample is joined to its ``--knn`` nearest samples (5) by Aitchison distance
-*d*, the Euclidean distance of the centered log-ratios, and the network is the
-union of these neighbor lists. The weight of an edge, 1/(1 + *d*) rescaled to
-0.1–1, is an affinity.
+The paper draws its signature from a co-occurrence network of the taxa
+(STAR Methods, "Building intestinal communities (SIGs)"; its Figure 1): each
+pair of taxa is tested with Fisher's exact test on the 2 × 2 table of their
+presence and absence across the samples, scored −log\ :sub:`10`\ (*p*) ×
+sign(OR − 1), positive for co-occurrence and negative for co-exclusion, and
+kept when its Bonferroni-corrected *p* is at most 0.05. In that network,
+≥ 99% of the edges within SIG1 or within SIG2 were co-occurrences and 98% of
+the edges between them were co-exclusions: the topological separation from
+which TOPOSCORE takes its name.
 
-The distance uses every taxon above the prevalence, not only the signature:
-*S* is computed from the signature taxa, so a network built on them would
-group the samples by class by construction. The figure colors each sample by
-its class (SIG1+ vermilion, SIG2+ blue, gray zone gray) and rings the
-gray-zone samples whose class the rescue taxon set, so it shows whether
-samples of the same class also have similar microbiomes overall. A sample
-that carries none of the network taxa is left out of the network, with a
-warning.
+Pyntacle builds the same network on the signature taxa, over the scored
+samples, so the separation can be checked in any cohort: presence is a
+relative abundance above 0, the Bonferroni factor is the number of pairs of
+signature taxa detected in at least one sample, and ``--edge-alpha`` sets the
+threshold (0.05, the paper's). The paper's network joins the taxa of its
+survival screen, of which the signature is a part; with a published signature
+the nodes are the signature taxa, and no outcome is needed.
+``<prefix>_toposcore_cooccurrence_summary.tsv`` counts the edges within and
+between the SIGs by sign, and the figure uses the colors of the paper's
+Figure 1. The layout pulls together only the taxa joined by a co-occurrence:
+a co-exclusion is drawn, but it is not an attraction. Taxa without edges are
+not drawn, so the legend gives, for each SIG, the taxa drawn and the taxa
+present in at least one sample (``SIG1: 30 drawn / 37 present``). The figure is 4 x 4.4 inches, with
+text that stays readable when it is placed as a panel. The layout is
+reproducible: the same edges give the same positions, which
+``pyntacle.omics.metagenomics.toposcore.network_layout`` returns, to redraw the
+network elsewhere.
 
 Weights and distances
 ---------------------
