@@ -17,9 +17,10 @@ Two pipelines are available:
   lasso with the penalty chosen by StARS (``--method glasso``, the default).
   With ``--method toposcore --signature FILE``: TOPOSCORE (`Derosa et al.
   2024`_), the score *S* and the class (SIG1+ or SIG2+) of every sample from a
-  published signature of two species-interacting groups (SIG1, SIG2), and a
-  network of the samples (each joined to its nearest samples by Aitchison
-  distance) drawn with the classes. It builds no signature.
+  published signature of two species-interacting groups (SIG1, SIG2), and the
+  co-occurrence network of the signature taxa in the scored samples, built
+  with the method of the paper (Fisher's exact test on presence/absence). It
+  builds no signature.
 
 Each step, and the reference behind it, is described in
 :doc:`../../omics/omics`.
@@ -262,9 +263,9 @@ Options
    * - ``--prevalence``
      - No
      - str
-     - auto (glasso), 0.15 (toposcore)
-     - metagenomics
-     - Prevalence threshold of the taxon panel, in (0, 1], or ``auto`` (glasso only). With ``--method toposcore``: the taxa of the network of the samples
+     - auto
+     - glasso
+     - Prevalence threshold of the taxon panel, in (0, 1], or ``auto``. Not with ``--method toposcore``
    * - ``--stars-beta``
      - No
      - float
@@ -325,12 +326,12 @@ Options
      - 0,4.8
      - toposcore
      - ``LOW,HIGH`` in percent of the sample's total: gray-zone samples with LOW < % < HIGH are SIG2+, the others SIG1+
-   * - ``--knn``
+   * - ``--edge-alpha``
      - No
-     - int
-     - 5
+     - float
+     - 0.05
      - toposcore
-     - In the network of the samples, each sample is joined to its K nearest samples by Aitchison distance
+     - Co-occurrence network of the signature taxa: an edge is kept when its Bonferroni-corrected Fisher *p* is at most this value (the paper's 0.05); 1 keeps every pair with a sign
    * - ``--signature``
      - Yes [4]_
      - str
@@ -395,9 +396,9 @@ labeled with where it came from:
    * - TOPOSCORE cut-offs, landmark, rescue taxon and range
      - default
      - the values of the paper, overridable by flag
-   * - Prevalence and K of the network of the samples
+   * - Edge threshold of the co-occurrence network
      - default
-     - 0.15 and 5, the rule of the patient networks of the Pyntacle paper, overridable by flag
+     - Bonferroni-corrected *p* ≤ 0.05, the paper's, overridable with ``--edge-alpha``
 
 Output
 ------
@@ -437,8 +438,8 @@ With ``--save-stages``, the intermediate matrices ``<prefix>_<g>_<stage>.tsv.gz`
 TOPOSCORE output
 ~~~~~~~~~~~~~~~~
 
-``--method toposcore`` writes the scores, the network of the samples with its
-figure, and the report.
+``--method toposcore`` writes the scores, the co-occurrence network of the
+signature taxa with its figure and its edges by sign, and the report.
 
 ``<prefix>_toposcore_scores.tsv``
    One row per sample: ``n_SIG1``, ``n_SIG2`` (signature taxa present),
@@ -448,24 +449,32 @@ figure, and the report.
    and ``event`` or ``group``, and ``endpoint`` (1 unfavorable, 0
    favorable, empty when not evaluable).
 
-``<prefix>_toposcore_samples.tsv`` and ``<prefix>_toposcore_samples.graphml``
-   The network of the samples (see :doc:`/omics/omics`). **Weight is an
-   affinity**, 1/(1 + *d*) rescaled to 0.1–1: read it with ``-t edgelist -w
-   -wt affinity``. GraphML edge attributes: ``assoc_weight`` (the weight) and
-   ``distance`` (the Aitchison distance); node attributes: ``S``, ``zone``,
-   ``toposcore`` and ``rescued`` (``yes`` for a gray-zone sample whose class
-   the rescue taxon set).
+``<prefix>_toposcore_cooccurrence.tsv`` and ``<prefix>_toposcore_cooccurrence.graphml``
+   The co-occurrence network of the signature taxa (see :doc:`/omics/omics`).
+   **Weight is signed**, −log\ :sub:`10`\ (*p*) of Fisher's exact test,
+   positive for co-occurrence and negative for co-exclusion: read it with
+   ``-t edgelist -w -wt signed``. GraphML edge attributes: ``assoc_weight``
+   (the weight), ``abs_score``, ``n_copresent`` (samples carrying both taxa),
+   ``p_value`` and ``p_bonferroni``; node attributes: ``signature`` (SIG1 or
+   SIG2), ``prevalence`` and ``n_present``.
 
-``<prefix>_toposcore_samples.svg`` and ``<prefix>_toposcore_samples.png``
-   The figure of that network: each sample colored by its class (SIG1+
-   vermilion, SIG2+ blue, gray zone gray), a gray ring around the samples
-   whose class the rescue taxon set.
+``<prefix>_toposcore_cooccurrence_summary.tsv``
+   The edges within SIG1, within SIG2 and between the two, with how many are
+   co-occurrences and how many co-exclusions: the reading of the network of
+   the paper (≥ 99% co-occurrence within the SIGs, 98% co-exclusion between
+   them in its discovery cohort).
+
+``<prefix>_toposcore_cooccurrence.svg`` and ``<prefix>_toposcore_cooccurrence.png``
+   The figure of that network, in the colors of the paper's Figure 1: SIG1
+   taxa white, SIG2 taxa green, co-occurrence edges pink, co-exclusion edges
+   blue. Taxa without edges are not drawn; the legend gives, for each SIG,
+   the taxa drawn and the taxa present in at least one sample. PNG at 300 dpi.
 
 ``<prefix>_report.tsv`` and ``<prefix>_report.json``
    As for the other pipelines, with the signature sizes and the signature
    taxa missing from the table, the samples per class, the cut-offs and their
-   origin, with an outcome the AUC of S for the endpoint, and the prevalence,
-   K, taxa, samples and edges of the network of the samples.
+   origin, with an outcome the AUC of S for the endpoint, and the edge
+   threshold, taxa, tests and edges by sign of the co-occurrence network.
 
 Examples
 --------
@@ -515,15 +524,15 @@ the paper's cut-offs:
        --rank species --signature toposcore_signature.tsv -o scored/
 
 The same, with overall survival in months, to read the AUC of S in the report;
-then the communities of the network of the samples:
+then the communities of the co-occurrence network of the signature taxa:
 
 .. code-block:: console
 
    pyntacle omics metagenomics --method toposcore -i merged_abundance_table.txt \
        --rank species --signature toposcore_signature.tsv \
        -m clinical.tsv --time os_months --event death -o scored/
-   pyntacle communities fastgreedy -t edgelist -w -wt affinity \
-       -i scored/merged_abundance_table_toposcore_samples.tsv -o comm/
+   pyntacle communities fastgreedy -t edgelist -w -wt signed \
+       -i scored/merged_abundance_table_toposcore_cooccurrence.tsv -o comm/
 
 Adjusting for covariates (age and a categorical batch):
 

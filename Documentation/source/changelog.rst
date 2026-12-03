@@ -67,7 +67,7 @@ New commands:
 -  ``percolation``: spreading dynamics with per-edge thresholds, with an interactive report.
 -  ``extract``: keep the largest components, the N-th largest, or the components that contain given nodes.
 -  ``omics``: build networks from RNA-seq counts or microbiome abundances.
--  ``omics metagenomics --method toposcore --signature FILE``: TOPOSCORE (Derosa et al. 2024, *Cell* 187:3373–3389): the score and class of every sample from a published signature of two species-interacting groups (SIG1, SIG2), with the paper's cut-offs and Akkermansia rule; with an outcome, the AUC of the score; a network of the samples (each joined to its 5 nearest by Aitchison distance) and its figure, colored by class.
+-  ``omics metagenomics --method toposcore --signature FILE``: TOPOSCORE (Derosa et al. 2024, *Cell* 187:3373–3389): the score and class of every sample from a published signature of two species-interacting groups (SIG1, SIG2), with the paper's cut-offs and Akkermansia rule; with an outcome, the AUC of the score; the co-occurrence network of the signature taxa in the scored samples, built by the paper's method (Fisher's exact test on presence/absence, Bonferroni p <= 0.05, ``--edge-alpha``), with its edges by sign within and between the two groups and its figure.
 -  ``multilayer``: two or three networks on the same nodes analyzed as one multilayer network: layer comparison and the coupling ω* (``describe``), versatility, key players on the multilayer distance with a compiled kernel, multilayer communities (Mucha et al. 2010) and percolation of the largest viable cluster.
 -  ``communities percolation``: clique percolation.
 -  ``generate lattice``: regular lattices.

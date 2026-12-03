@@ -15,8 +15,8 @@ _TX = ("gate_alpha", "gate_top", "gate_min_genes", "fdr", "n_perm", "seed")
 _MG = ("stars_beta", "n_sub", "max_iter", "seed")
 # metagenomics --method toposcore: options of the method, and the report names
 # of those whose explicit use is recorded as "user"
-_TP = ("time", "event", "landmark", "cutoffs", "rescue_taxon", "rescue_range", "signature", "knn")
-_TP_PARAMS = ("cutoffs", "landmark", "rescue_range", "prevalence", "knn")
+_TP = ("time", "event", "landmark", "cutoffs", "rescue_taxon", "rescue_range", "signature", "edge_alpha")
+_TP_PARAMS = ("cutoffs", "landmark", "rescue_range", "edge_alpha")
 # options that belong to one pipeline only
 _ONLY = {"transcriptomics": ("input_scale", "tcga", "tcga_types", "biotype", "drop_sex_genes",
                              "gate_alpha", "gate_top", "gate_min_genes", "fdr", "n_perm"),
@@ -52,9 +52,8 @@ def _check_toposcore(args, given):
                          "(columns taxon and signature, SIG1 or SIG2)")
     _refuse([_flag(d) for d in ("stars_beta", "n_sub", "max_iter", "seed") if d in given],
             "--method glasso (TOPOSCORE fits no graphical lasso and has no random step)")
-    if args.prevalence == "auto":
-        raise SystemExit("ERROR: --prevalence auto applies to --method glasso; with toposcore give a threshold "
-                         "in (0, 1] for the taxa of the network of the samples (default 0.15)")
+    _refuse([_flag(d) for d in ("prevalence",) if d in given],
+            "--method glasso (the TOPOSCORE network joins the signature taxa, with no prevalence panel)")
     _refuse([_flag(d) for d in ("covariates", "save_stages") if d in given],
             "the networks (TOPOSCORE scoring has no covariates and no intermediate matrices)")
     survival = bool(args.time or args.event)
@@ -289,9 +288,8 @@ def _run_toposcore(args, given, prov):
     user = frozenset(k for k in _TP_PARAMS if k in given)
     result = tp.score(X, tp.read_signature(args.signature),
                       tp.PAPER_CUTOFFS if args.cutoffs is None else args.cutoffs, prov=prov, outcome=outcome,
-                      rescue_taxon=rescue, rescue_range=args.rescue_range,
-                      prevalence=tp.NETWORK_PREVALENCE if args.prevalence is None else args.prevalence,
-                      knn=args.knn, user_set=user)
+                      rescue_taxon=rescue, rescue_range=args.rescue_range, edge_alpha=args.edge_alpha,
+                      user_set=user)
     prefix = args.prefix or _prefix(args.inputFile)
     written = tp.write(result, args.outdir, prefix)
     prov.write(args.outdir, prefix)
@@ -302,8 +300,9 @@ def _run_toposcore(args, given, prov):
         print("WARNING: " + w)
     print("Report: " + os.path.join(args.outdir, prefix + "_report.tsv"))
     if "network" in written:
-        print("The network of the samples has affinity weights: analyze it with "
-              "`pyntacle <command> -t edgelist -i {} -w -wt affinity`".format(written["network"]))
+        print("The co-occurrence network has signed weights, -log10(p) positive for co-occurrence and "
+              "negative for co-exclusion: analyze it with "
+              "`pyntacle <command> -t edgelist -i {} -w -wt signed`".format(written["network"]))
     return written
 
 
@@ -313,5 +312,8 @@ def _toposcore_summary(result):
     text = "TOPOSCORE: {} samples scored; {}".format(len(sc), counts)
     net = result.get("network")
     if net is not None:
-        text += "; network of the samples: {} edges".format(len(net))
+        sm = net[2]
+        text += "; co-occurrence network of the signature taxa: {} edges ({})".format(
+            len(net[0]), ", ".join("{} {} of {} co-occurrence".format(k, int(r["cooccurrence"]), int(r["edges"]))
+                                   for k, r in sm.iterrows()))
     return text

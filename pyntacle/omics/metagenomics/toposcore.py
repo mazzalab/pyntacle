@@ -11,7 +11,8 @@ Pyntacle scores samples with a signature given as a file (the published one);
 it does not build a new signature.
 
 score()   abundances + a signature and cut-offs -> S score, TOPOSCORE class,
-          and the network of the samples (PYNTACLE, not in the paper)
+          and the co-occurrence network of the signature taxa in the scored
+          samples (the paper's network method, its Figure 1)
 write()   the scores, the network and its figure, as files
 """
 import os
@@ -26,11 +27,10 @@ PAPER_CUTOFFS = (0.5351, 0.7911)  # S <= 0.5351: SIG1, S >= 0.7911: SIG2, gray z
 LANDMARK = 12.0                   # OS12: the endpoint of the cut-offs, here of the AUC of S
 RESCUE_TAXON = "Akkermansia muciniphila"
 RESCUE_RANGE = (0.0, 4.8)         # percent; LOW < Akk < HIGH turns the gray zone into SIG2+
-# PYNTACLE: the network of the samples, the rule of the paper's patient networks
-NETWORK_PREVALENCE = 0.15         # taxa present in at least 15% of the samples
-KNN = 5                           # each sample joined to its 5 nearest samples
+EDGE_ALPHA = 0.05                 # co-occurrence network: Bonferroni-corrected Fisher p of an edge
 
 SIGNATURES = ("SIG1", "SIG2")
+PAIRS = ("SIG1-SIG1", "SIG2-SIG2", "SIG1-SIG2")
 
 
 def taxon_key(name):
@@ -208,9 +208,9 @@ def read_signature(path, sep=None):
 
 
 def score(X, signature, cutoffs=PAPER_CUTOFFS, *, prov, outcome=None, rescue_taxon=RESCUE_TAXON,
-          rescue_range=RESCUE_RANGE, prevalence=NETWORK_PREVALENCE, knn=KNN, user_set=frozenset()):
+          rescue_range=RESCUE_RANGE, edge_alpha=EDGE_ALPHA, network=True, user_set=frozenset()):
     """X: taxa x samples; signature: Series taxon -> SIG1/SIG2; cutoffs: LOW, HIGH
-    (default the paper's). knn=None skips the network of the samples."""
+    (default the paper's). network=False skips the co-occurrence network."""
     prov.record("parameters", "method", "toposcore", "user",
                 "Derosa et al. 2024, Cell 187:3373-3389")
     prov.record("score", "cutoffs", "{:.4f},{:.4f}".format(*cutoffs),
@@ -230,152 +230,216 @@ def score(X, signature, cutoffs=PAPER_CUTOFFS, *, prov, outcome=None, rescue_tax
                               ", ".join(n for n in names if n not in found)[:300]))
     mapped = pd.Series(signature.values, index=[found.get(n, n) for n in signature.index])
     result = _finish(rel, mapped, cutoffs, outcome, prov, rescue_taxon, rescue_range)
-    if knn is not None:
-        result["network"] = sample_network(rel, prov, prevalence, knn, user_set)
+    if network:
+        result["network"] = signature_network(rel, mapped, prov, edge_alpha, user_set)
     return result
 
 
-# ---------------------------------------------------------------- network of the samples
-def _nearest(Z, k, block=512):
-    """Indices of the k nearest rows of Z (Euclidean) for every row, itself
-    excluded; ties go to the lower index. Blocks of rows keep the memory at
-    block x n."""
-    n = len(Z)
-    sq = (Z ** 2).sum(axis=1)
-    out = np.empty((n, k), dtype=int)
-    dist = np.empty((n, k))
-    for a in range(0, n, block):
-        b = min(a + block, n)
-        D = np.sqrt(np.maximum(sq[a:b, None] + sq[None, :] - 2 * Z[a:b] @ Z.T, 0.0))
-        D[np.arange(b - a), np.arange(a, b)] = np.inf
-        order = np.argsort(D, axis=1, kind="stable")[:, :k]
-        out[a:b] = order
-        dist[a:b] = np.take_along_axis(D, order, axis=1)
-    return out, dist
+# ---------------------------------------------------------------- co-occurrence network
+def cooccurrence(present, alpha=EDGE_ALPHA):
+    """Fisher's exact test on the presence/absence 2x2 table of every pair of
+    taxa, scored -log10(p) x sign(OR - 1): positive for co-occurrence,
+    negative for co-exclusion (the paper's STAR Methods, "Building intestinal
+    communities (SIGs)"). Kept when p x (number of pairs) <= alpha
+    (Bonferroni). The sign of the sample odds ratio used here equals that of
+    R's conditional estimate (both exceed 1 exactly when ad > bc). Returns the
+    edges, the number of pairs tested and the number of p-values below the
+    smallest float, scored at that floor."""
+    from scipy.stats import fisher_exact
+    taxa = list(present.columns)
+    P = present.values.astype(bool)
+    n = P.shape[0]
+    m = len(taxa) * (len(taxa) - 1) // 2
+    cache, rows, floored = {}, [], 0
+    for i in range(len(taxa)):
+        for j in range(i + 1, len(taxa)):
+            a = int(np.sum(P[:, i] & P[:, j]))
+            b = int(P[:, i].sum()) - a
+            c = int(P[:, j].sum()) - a
+            d = n - a - b - c
+            key = (a, b, c, d)
+            if key not in cache:
+                cache[key] = fisher_exact([[a, b], [c, d]])
+            odds, p = cache[key]
+            if min(p * m, 1.0) > alpha or a * d == b * c:
+                continue
+            if p == 0.0:
+                p, floored = np.finfo(float).tiny, floored + 1
+            rows.append({"source": taxa[i], "target": taxa[j],
+                         "score": -np.log10(p) * np.sign(a * d - b * c),
+                         "odds_ratio": float(odds), "p_value": float(p),
+                         "p_bonferroni": min(float(p) * m, 1.0), "n_copresent": a})
+    cols = ["source", "target", "score", "odds_ratio", "p_value", "p_bonferroni", "n_copresent"]
+    return pd.DataFrame(rows, columns=cols), m, floored
 
 
-def sample_network(rel, prov, prevalence=NETWORK_PREVALENCE, knn=KNN, user_set=frozenset()):
-    """PYNTACLE: the rule of the paper's patient networks. Taxa present in at
-    least `prevalence` of the samples; closure, multiplicative replacement of
-    the zeros and CLR (Aitchison 1982); each sample joined to its `knn` nearest
-    samples by Aitchison distance d (the Euclidean distance of the CLR
-    coordinates), union of the neighbor lists; weight 1/(1 + d) rescaled to
-    0.1-1, an affinity. Returns the edges (source, target, weight, distance)."""
-    from . import coda, panel
-    prov.record("network", "prevalence", prevalence, "user" if "prevalence" in user_set else "default",
-                "PYNTACLE: taxa of the network, present in at least this share of the samples")
-    prov.record("network", "knn", knn, "user" if "knn" in user_set else "default",
-                "PYNTACLE: each sample joined to its nearest samples by Aitchison distance")
-    pr = panel.prevalence(rel)
-    taxa = list(pr.index[pr >= prevalence])
-    prov.record("network", "n_taxa", len(taxa), "data-driven",
-                "all the taxa of the table above the prevalence, the signature taxa included")
-    sub, empty = coda.drop_allzero(rel[taxa]) if len(taxa) >= 2 else (rel.iloc[:0], [])
-    if empty:
-        prov.warn("{} sample(s) carry none of the {} network taxa and are left out of the network: {}"
-                  .format(len(empty), len(taxa), ", ".join(map(str, empty))[:300]))
-    if len(taxa) < 2 or len(sub) < 3:
-        prov.warn("the network of the samples needs at least 2 taxa and 3 samples; it is not written "
-                  "(a lower --prevalence keeps more taxa)")
+def sign_summary(edges, signature):
+    """Edges within SIG1, within SIG2 and between the two, by sign. The paper
+    reads its network this way: >= 99% of the edges within the SIGs are
+    co-occurrences and 98% of those between them are co-exclusions."""
+    a = edges["source"].map(signature).astype(str).values
+    b = edges["target"].map(signature).astype(str).values
+    kind = np.where(a == b, np.char.add(np.char.add(a, "-"), b), "SIG1-SIG2")
+    rows = []
+    for k in PAIRS:
+        s = edges["score"].values[kind == k]
+        rows.append({"pair": k, "edges": int(len(s)), "cooccurrence": int((s > 0).sum()),
+                     "coexclusion": int((s < 0).sum())})
+    return pd.DataFrame(rows).set_index("pair")
+
+
+def signature_network(rel, signature, prov, alpha=EDGE_ALPHA, user_set=frozenset()):
+    """The paper's co-occurrence network (STAR Methods, "Building intestinal
+    communities (SIGs)"; Figure 1) on the signature taxa, over the scored
+    samples: presence = relative abundance > 0, Fisher's exact test on every
+    pair, edges kept at a Bonferroni-corrected p <= alpha. PYNTACLE: the
+    paper's network joins the taxa of its survival screen, of which the
+    signature is a part; here the nodes are the signature taxa detected in at
+    least one sample, and no outcome is needed. Returns (edges, nodes,
+    summary), or None with fewer than two such taxa."""
+    sig = signature[~signature.index.duplicated()]
+    taxa = [t for t in sig.index if t in rel.columns]
+    present = rel[taxa] > 0
+    detected = [t for t in taxa if present[t].any()]
+    prov.record("cooccurrence", "edge_alpha", alpha, "user" if "edge_alpha" in user_set else "default",
+                "Bonferroni-corrected Fisher p of an edge" + ("" if "edge_alpha" in user_set else "; the paper's value"))
+    prov.record("cooccurrence", "n_taxa", len(detected), "data-driven",
+                "signature taxa detected in at least one sample: the nodes")
+    if len(detected) < len(taxa):
+        prov.warn("{} signature taxa are in the table but detected in no sample, and are not in the "
+                  "co-occurrence network".format(len(taxa) - len(detected)))
+    if len(detected) < 2:
+        prov.warn("the co-occurrence network needs at least 2 signature taxa detected; it is not written")
         return None
-    k = min(knn, len(sub) - 1)
-    if k < knn:
-        prov.warn("{} samples: --knn {} lowered to {}".format(len(sub), knn, k))
-    Z = coda.coda_transform(sub).values
-    order, dist = _nearest(Z, k)
-    names = list(sub.index)
-    pairs = {}
-    for i in range(len(names)):
-        for j, d in zip(order[i], dist[i]):
-            pairs[(min(i, j), max(i, j))] = d
-    d = np.array(list(pairs.values()))
-    w = 1.0 / (1.0 + d)
-    w = (w - w.min()) / (w.max() - w.min()) * 0.9 + 0.1 if w.max() > w.min() else np.ones_like(w)
-    edges = pd.DataFrame({"source": [names[i] for i, _ in pairs], "target": [names[j] for _, j in pairs],
-                          "weight": w, "distance": d})
-    edges.attrs["caption"] = ("Each sample joined to its {} nearest samples by Aitchison distance "
-                              "({} taxa present in at least {:g}% of the samples)".format(k, len(taxa), 100 * prevalence))
-    prov.record("network", "n_samples", len(names), "data-driven")
-    prov.record("network", "edges", len(edges), "data-driven",
-                "weight 1/(1 + d) rescaled to 0.1-1: an affinity")
-    return edges
+    edges, m, floored = cooccurrence(present[detected], alpha)
+    prov.record("cooccurrence", "n_tests", m, "data-driven", "pairs of taxa tested: the Bonferroni factor")
+    if floored:
+        prov.warn("{} pair(s) with a Fisher p below the smallest float: scored at that floor".format(floored))
+    nodes = pd.DataFrame({"signature": sig.reindex(detected).values,
+                          "prevalence": present[detected].mean().values,
+                          "n_present": present[detected].sum().values.astype(int)}, index=detected)
+    summary = sign_summary(edges, sig)
+    for k, r in summary.iterrows():
+        prov.record("cooccurrence", k, int(r["edges"]), "data-driven",
+                    "{} co-occurrence, {} co-exclusion".format(int(r["cooccurrence"]), int(r["coexclusion"])))
+    edges.attrs.update(n_samples=len(rel), alpha=alpha)
+    return edges, nodes, summary
 
 
-def _node_table(scores):
-    """S, zone and class of every sample; rescued: a gray-zone sample that
-    the rescue taxon turned into SIG1+ or SIG2+."""
-    t = scores[["S", "zone", "toposcore"]].copy()
-    t["rescued"] = np.where((t["zone"] == "gray") & (t["toposcore"] != "gray"), "yes", "no")
-    return t
+# the colors of the paper's Figure 1: SIG1 white, SIG2 green; pink co-occurrence, blue co-exclusion
+SIG_STYLE = {"SIG1": ("#FFFFFF", "#1A1A1A"), "SIG2": ("#1B7F5F", "#0E3B2C")}
+EDGE_COLORS = {"co-occurrence": "#E06C9F", "co-exclusion": "#2F55D4"}
 
 
-CLASS_COLORS = {"SIG1+": "#D55E00", "SIG2+": "#0072B2", "gray": "#BBBBBB"}   # Okabe-Ito
+def legend_labels(edges, nodes):
+    """Legend of the network figure. The nodes are the signature taxa present
+    (abundance > 0) in at least one sample; the figure draws those with at
+    least one edge. Each SIG gives both ("SIG1: 30 drawn / 37 present"), so
+    that the two counts are not confused."""
+    drawn = nodes["signature"].reindex(sorted(set(edges["source"]) | set(edges["target"]))).value_counts()
+    detected = nodes["signature"].value_counts()
+    pos = int((edges["score"] > 0).sum())
+    return (["{}: {} drawn / {} present".format(s, int(drawn.get(s, 0)), int(detected.get(s, 0)))
+             for s in SIGNATURES]
+            + ["{}: {} edge{}".format(k, n, "" if n == 1 else "s")
+               for k, n in (("co-occurrence", pos), ("co-exclusion", len(edges) - pos))])
 
 
-def draw_network(edges, scores, path_stem, formats=("svg", "png")):
-    """The network of the samples, each colored by its TOPOSCORE class; a gray
-    ring marks the gray-zone samples the rescue taxon reassigned."""
+def network_layout(edges):
+    """The taxa with at least one edge (sorted) and their coordinates in the
+    network figure: Fruchterman-Reingold on the co-occurrence edges only, from
+    a fixed start, so the same edges, in any order, always give the same
+    picture. Public so that the network can be redrawn elsewhere (e.g. as a
+    panel of a larger figure, from the edge list the command writes) with the
+    positions of the command's figure. igraph draws random numbers from
+    Python's random module during the layout, not only for the start: the
+    module is seeded here and its state restored after."""
+    import random
     import igraph as ig
+    names = sorted(set(edges["source"]) | set(edges["target"]))
+    idx = {n: i for i, n in enumerate(names)}
+    g = ig.Graph(n=len(names), edges=sorted(tuple(sorted((idx[a], idx[b]))) for a, b, s in
+                                            zip(edges["source"], edges["target"], edges["score"]) if s > 0))
+    start = np.random.default_rng(0).random((len(names), 2)).tolist()
+    state = random.getstate()
+    random.seed(0)
+    try:
+        xy = np.array(g.layout_fruchterman_reingold(niter=1000, seed=start).coords)
+    finally:
+        random.setstate(state)
+    return names, xy
+
+
+def draw_network(edges, nodes, path_stem, formats=("svg", "png"), dpi=300):
+    """The co-occurrence network in the colors of the paper's Figure 1, sized
+    to stay readable as a panel (4 x 4.4 in, text 8-8.5 pt). Taxa without
+    edges are not drawn; the legend gives, for each SIG, the taxa drawn and
+    the taxa present in at least one sample. The layout (network_layout:
+    Fruchterman-Reingold) pulls together only taxa joined by a co-occurrence:
+    a co-exclusion is drawn, but it is not an attraction."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.collections import LineCollection
     from matplotlib.figure import Figure
     from matplotlib.lines import Line2D
-    names = sorted(set(edges["source"]) | set(edges["target"]))
+    names, xy = network_layout(edges)
     idx = {n: i for i, n in enumerate(names)}
-    g = ig.Graph(n=len(names), edges=[(idx[a], idx[b]) for a, b in zip(edges["source"], edges["target"])])
-    start = np.random.default_rng(0).random((len(names), 2)).tolist()
-    xy = np.array(g.layout_fruchterman_reingold(weights=edges["weight"].tolist(), niter=1000, seed=start).coords)
-    nodes = _node_table(scores).reindex(names)
-    fig = Figure(figsize=(8, 8.6))
+    pairs = [(idx[a], idx[b]) for a, b in zip(edges["source"], edges["target"])]
+    pos = (edges["score"] > 0).values
+    sig = nodes["signature"].reindex(names)
+    fig = Figure(figsize=(4.0, 4.4))
     FigureCanvasAgg(fig)
-    ax = fig.add_axes((0.02, 0.1, 0.96, 0.88))
+    ax = fig.add_axes((0.02, 0.17, 0.96, 0.72))
     ax.set_axis_off()
-    ax.add_collection(LineCollection([xy[[a, b]] for a, b in g.get_edgelist()], colors="#B0B0B0",
-                                     linewidths=0.5, alpha=0.6, zorder=1))
+    for kind, mask, z in (("co-exclusion", ~pos, 1), ("co-occurrence", pos, 2)):
+        segs = [xy[list(p)] for p, k in zip(pairs, mask) if k]
+        if segs:
+            ax.add_collection(LineCollection(segs, colors=EDGE_COLORS[kind], linewidths=0.45, alpha=0.55, zorder=z))
     ax.autoscale_view()
-    size = float(np.clip(12000 / max(len(names), 1), 12, 110))
-    rescued = (nodes["rescued"] == "yes").values
-    for cls, color in CLASS_COLORS.items():
-        m = (nodes["toposcore"] == cls).values
+    size = float(np.clip(2800 / max(len(names), 1), 10, 50))
+    for s, (face, ring) in SIG_STYLE.items():
+        m = (sig == s).values
         if m.any():
-            ax.scatter(*xy[m].T, s=size, c=color, edgecolors="#1A1A1A", linewidths=0.4, zorder=2)
-    if rescued.any():      # a ring around the node, so that its color stays visible
-        ax.scatter(*xy[rescued].T, s=size * 2.8, facecolors="none", edgecolors="#7F7F7F",
-                   linewidths=1.3, zorder=3)
-    counts = nodes["toposcore"].value_counts()
-    handles = [Line2D([], [], marker="o", ls="", markersize=8, markerfacecolor=CLASS_COLORS[c],
-                      markeredgecolor="#1A1A1A", label="{} ({}, n = {})".format(c, lab, int(counts[c])))
-               for c, lab in (("SIG1+", "unfavorable"), ("SIG2+", "favorable"), ("gray", "gray zone"))
-               if c in counts]
-    if rescued.any():
-        handles.append(Line2D([], [], marker="o", ls="", markersize=11, markerfacecolor="none",
-                              markeredgecolor="#7F7F7F", markeredgewidth=1.3,
-                              label="ring: gray zone, class set by the rescue taxon (n = {})".format(int(rescued.sum()))))
-    fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False, fontsize=9)
-    if edges.attrs.get("caption"):
-        fig.text(0.5, 0.995, edges.attrs["caption"], ha="center", va="top", fontsize=8.5, color="#4D4D4D")
+            ax.scatter(*xy[m].T, s=size, c=face, edgecolors=ring, linewidths=0.6, zorder=3)
+    labels = legend_labels(edges, nodes)
+    handles = [Line2D([], [], marker="o", ls="", markersize=5.5, markerfacecolor=SIG_STYLE[s][0],
+                      markeredgecolor=SIG_STYLE[s][1], label=lab) for s, lab in zip(SIGNATURES, labels)]
+    handles += [Line2D([], [], color=EDGE_COLORS[k], lw=1.6, label=lab)
+                for k, lab in zip(("co-occurrence", "co-exclusion"), labels[2:])]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.035), ncol=2, frameon=False,
+               fontsize=8, handlelength=1.6, handletextpad=0.4, columnspacing=0.9)
+    fig.text(0.5, 0.012, "present: in at least one sample; drawn: with at least one edge", ha="center",
+             va="bottom", fontsize=8, color="#4D4D4D")
+    if "n_samples" in edges.attrs:
+        fig.text(0.5, 0.99, "Co-occurrence of the signature taxa in {} samples\nFisher's exact test, Bonferroni "
+                 "p \u2264 {:g}".format(edges.attrs["n_samples"], edges.attrs["alpha"]),
+                 ha="center", va="top", fontsize=8.5, color="#4D4D4D", linespacing=1.3)
     written = {}
     for fmt in formats:
         path = "{}.{}".format(path_stem, fmt)
-        fig.savefig(path, dpi=200 if fmt == "png" else None, facecolor="white")
+        fig.savefig(path, dpi=dpi if fmt == "png" else None, facecolor="white")
         written["figure_" + fmt] = path
     return written
 
 
 def write(result, outdir, prefix):
-    """<prefix>_toposcore_scores.tsv and, when there is one, the network of
-    the samples (<prefix>_toposcore_samples.tsv/.graphml/.svg/.png); returns
-    the paths."""
+    """<prefix>_toposcore_scores.tsv and, when there is one, the co-occurrence
+    network of the signature taxa (<prefix>_toposcore_cooccurrence.tsv,
+    .graphml, .svg, .png, and _summary.tsv with its edges by sign within and
+    between the SIGs); returns the paths."""
     from ..export import write_network
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, prefix + "_toposcore_scores.tsv")
     result["scores"].to_csv(path, sep="\t", index_label="sample", float_format="%.6g")
     written = {"scores": path}
-    edges = result.get("network")
-    if edges is not None:
-        net = write_network(edges, _node_table(result["scores"]), outdir, prefix, "toposcore_samples",
-                            weight="weight", edge_attrs=("distance",))
-        written.update(network=net["edgelist"], graphml=net["graphml"])
-        written.update(draw_network(edges, result["scores"],
-                                    os.path.join(outdir, prefix + "_toposcore_samples")))
+    net = result.get("network")
+    if net is not None:
+        edges, nodes, summary = net
+        out = write_network(edges, nodes, outdir, prefix, "toposcore_cooccurrence", weight="score",
+                            edge_attrs=("p_value", "p_bonferroni"))
+        written.update(network=out["edgelist"], graphml=out["graphml"])
+        spath = os.path.join(outdir, prefix + "_toposcore_cooccurrence_summary.tsv")
+        summary.to_csv(spath, sep="\t")
+        written["summary"] = spath
+        if len(edges):
+            written.update(draw_network(edges, nodes, os.path.join(outdir, prefix + "_toposcore_cooccurrence")))
     return written

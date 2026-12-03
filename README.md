@@ -24,7 +24,7 @@ parallel, compiled code.
 | `communities` | fastgreedy, infomap, leading eigenvector, random walk, percolation |
 | `percolation` | spreading dynamics with per-edge thresholds, with an interactive report |
 | `multilayer` | 2 or 3 layers on the same nodes: layer comparison and the coupling ω\* above which they behave as one network, versatility, key players on the multilayer distance, multilayer communities (Mucha et al. 2010), percolation |
-| `omics` | association networks (partial correlations) from RNA-seq counts or microbiome abundances; samples scored with a published TOPOSCORE microbiome signature (Derosa et al. 2024), with a network of the samples colored by class, with `metagenomics --method toposcore --signature FILE` |
+| `omics` | association networks (partial correlations) from RNA-seq counts or microbiome abundances; samples scored with a published TOPOSCORE microbiome signature (Derosa et al. 2024), with the co-occurrence network of the signature taxa built by the paper's method, with `metagenomics --method toposcore --signature FILE` |
 | `set`, `convert`, `extract`, `generate` | set operations between networks, format conversion, components, random graphs |
 
 Edge weights can be declared as distances, affinities or signed associations:
