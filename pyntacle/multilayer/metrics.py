@@ -27,10 +27,23 @@ DENSE_LIMIT = 6000
 # small helpers
 # ---------------------------------------------------------------------------
 
+def _ranks(v):
+    """Average ranks, with values equal up to rounding noise (10 significant digits of the
+    largest absolute value) ranked as ties: structurally equivalent nodes get eigenvector
+    entries that differ only in the last bits, in a direction that depends on the linear
+    algebra library, and would otherwise be ordered at random."""
+    v = np.asarray(v, dtype=float)
+    scale = np.nanmax(np.abs(v)) if v.size else 0.0
+    if np.isfinite(scale) and scale > 0:
+        v = np.round(v / scale, 10)
+    return pd.Series(v).rank().to_numpy()
+
+
 def spearman(x, y):
-    """Spearman correlation (average ranks); nan when either side is constant."""
-    rx = pd.Series(np.asarray(x, dtype=float)).rank().to_numpy()
-    ry = pd.Series(np.asarray(y, dtype=float)).rank().to_numpy()
+    """Spearman correlation (average ranks, ties up to rounding noise); nan when either side
+    is constant."""
+    rx = _ranks(x)
+    ry = _ranks(y)
     if rx.std() == 0 or ry.std() == 0:
         return float("nan")
     return float(np.corrcoef(rx, ry)[0, 1])

@@ -30,6 +30,14 @@ def test_identical_layers_versatility_is_the_layer_eigenvector():
     assert all(dom[name] > 0.99 for name in ml.layer_names)
 
 
+def test_spearman_ranks_rounding_noise_as_ties():
+    # two equivalent nodes, whose entries differ in the last bits in opposite directions
+    x = [0.6038845042180981, 0.6038845042180974, 0.8915428197273181, 1.0]
+    y = [0.6038845042180973, 0.6038845042180975, 0.8915428197273174, 1.0]
+    assert M.spearman(x, y) == pytest.approx(1.0)
+    assert M.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)
+
+
 CYCLE = [(0, 6), (6, 1), (1, 5), (5, 2), (2, 4), (4, 3), (3, 0)]
 
 
