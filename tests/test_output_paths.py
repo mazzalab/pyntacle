@@ -137,6 +137,16 @@ def test_watts_strogatz_rewires_with_a_fractional_probability(tmp_path):
     assert len(edges - ring) > 50
 
 
+def test_watts_strogatz_accepts_loops_and_parallel_edges(tmp_path):
+    # -l and -m reach igraph as loops=/multiple= (python-igraph < 1.0) or as
+    # allowed_edge_types= (python-igraph >= 1.0, which dropped the two keywords)
+    for flags in ([], ["-l"], ["-m"], ["-l", "-m"]):
+        proc, out, _ = run(tmp_path, "generate", "watts-strogatz", "-s", "50", "-nei", "2", "-p", "0.9",
+                           *flags, "-t", "edgelist")
+        assert proc.returncode == 0, (flags, proc.stderr)
+        assert [f for f in os.listdir(out) if f.startswith("watts_strogatz_n50")], flags
+
+
 def test_generate_without_its_required_flags_is_a_clean_error(tmp_path):
     proc, _, _ = run(tmp_path, "generate", "tree", "-n", "10", "-t", "edgelist")
     assert proc.returncode == 1

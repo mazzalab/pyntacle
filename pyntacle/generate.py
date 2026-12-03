@@ -194,7 +194,13 @@ def barabasi(number_nodes, average_edge, directed=False, implementation="psumtre
 
 def watts_strogatz(size, nei, probability,loops=False, multiple=False, dim=1):
 	if check_input_values(size, nei):
-		grafo=ig.Graph.Watts_Strogatz(dim, size, nei, probability,loops=loops, multiple=multiple)
+		if int(ig.__version__.split(".")[0]) >= 1:
+			# python-igraph 1.0 replaced loops= and multiple= with allowed_edge_types=
+			kinds = {(False, False): "simple", (True, False): "loops", (False, True): "multi", (True, True): "all"}
+			grafo=ig.Graph.Watts_Strogatz(dim, size, nei, probability,
+			                              allowed_edge_types=kinds[(bool(loops), bool(multiple))])
+		else:
+			grafo=ig.Graph.Watts_Strogatz(dim, size, nei, probability,loops=loops, multiple=multiple)
 		grafo=define_labels(grafo)
 		return grafo
 	else:
