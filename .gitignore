@@ -25,6 +25,10 @@ report_*.tsv
 toy_*.tsv
 percolation.html
 stresstest_percolation.html
+# written by the quick start of README.md
+/out/
+/nets/
+/kp/
 
 # Local backups
 pyntacle_backup_*.zip
