@@ -1,5 +1,7 @@
 """Multilayer descriptors, versatility, communities and percolation on networks
 whose answer is known by hand."""
+import math
+
 import igraph as ig
 import numpy as np
 import pytest
@@ -53,6 +55,24 @@ def test_omega_star_of_identical_layers():
     lam = M.algebraic_connectivity(M.laplacian(ml.A[0]))
     assert M.omega_star(ml) == pytest.approx(lam / 2, rel=1e-4)
     assert M.lambda2_mean(ml) == pytest.approx(lam)
+
+
+TWO_TRIANGLES = [(0, 1), (1, 2), (0, 2), (3, 4), (4, 5), (3, 5)]
+
+
+def test_omega_star_is_not_defined_when_a_node_has_no_edge_in_a_layer():
+    # node 6 has no edge in L2: its replica there stays apart, lambda2 stays below
+    # L * omega for every omega and there is no structural transition
+    ml = ml_of([KITE, KITE[:-1]], 7)
+    assert M.lambda2(ml, 0.01) < 2 * 0.01 * (1 - 1e-3)
+    assert M.layer_components(ml) == {"L1": 1, "L2": 2}
+    assert math.isnan(M.omega_star(ml))
+
+
+def test_omega_star_is_not_defined_when_a_layer_has_two_components():
+    ml = ml_of([TWO_TRIANGLES + [(2, 3)], TWO_TRIANGLES], 6)
+    assert M.layer_components(ml) == {"L1": 1, "L2": 2}
+    assert math.isnan(M.omega_star(ml))
 
 
 def test_participation_is_one_with_equal_degrees():

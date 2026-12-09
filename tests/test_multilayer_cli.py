@@ -156,6 +156,17 @@ def test_weighted_affinity_layers(tmp_path):
     assert "Strength L1" in text and "affinity" in text
 
 
+def test_omega_star_is_not_defined_when_a_layer_is_not_connected(layers, tmp_path):
+    # node x has edges only in layer 3, so in L1 and L2 its replica is a component of its own
+    out = tmp_path / "out"
+    proc = run("describe", *args(layers, out, "--no-plot"))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "structural transition omega* =" not in proc.stdout
+    assert "omega* is not defined: layers L1, L2 are not connected" in proc.stdout
+    text = (out / "report_layer1_multilayer_describe.tsv").read_text()
+    assert "Omega*\tnot defined (layers L1, L2 are not connected)" in text
+
+
 def test_scan_adds_the_omega_table(layers, tmp_path):
     out = tmp_path / "out"
     proc = run("communities", *args(layers, out, "--scan", "--runs", "2", "--no-plot"))

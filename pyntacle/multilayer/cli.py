@@ -99,28 +99,43 @@ def run_multilayer(args):
 
     omega, c, normalize = float(args.omega), float(args.switch_cost), args.normalize
     t0 = time.time()
-    try:
-        om_star = M.omega_star(ml, normalize)
-    except Exception as err:      # eigensolver failures: report, carry on without omega*
-        warn(f"omega* could not be computed ({err})")
+    # omega* exists only when every layer is connected (a node without edges in a layer cuts it)
+    cut = [name for name, k in M.layer_components(ml).items() if k > 1]
+    star_note = ""
+    if cut:
+        star_note = (f"layers {', '.join(cut)} are not connected" if len(cut) > 1
+                     else f"layer {cut[0]} is not connected")
         om_star = float("nan")
+    else:
+        try:
+            om_star = M.omega_star(ml, normalize)
+        except Exception as err:      # eigensolver failures: report, carry on without omega*
+            warn(f"omega* could not be computed ({err})")
+            om_star = float("nan")
     header = [("Layers", None)]
     header += [(name, f"{path}\t{row['Edges']} edges\t{missing[name]} nodes absent")
                for (_, row), name, path in zip(lt.iterrows(), ml.layer_names, files)]
     header += [("Network Overview", None), ("Number of nodes", ml.n), ("Edge weights", describe_weights(weight_info)),
-               ("Omega", fmt(omega)), ("Omega*", f"{om_star:.4g}"), ("Switch cost c", fmt(c)),
-               ("Layer normalization", normalize)]
-    if omega > om_star:
-        print(f"Coupling omega = {fmt(omega)} is above the structural transition omega* = {om_star:.4g}: "
-              "the layers behave as one network.")
-    else:
-        print(f"Coupling omega = {fmt(omega)} is below the structural transition omega* = {om_star:.4g}: "
-              "the layers behave as separate networks.")
+               ("Omega", fmt(omega)),
+               ("Omega*", f"not defined ({star_note})" if star_note else f"{om_star:.4g}"),
+               ("Switch cost c", fmt(c)), ("Layer normalization", normalize)]
+    if star_note:
+        warn(f"omega* is not defined: {star_note}, and a node without edges in a layer counts as a "
+             "piece of its own.\nThe structural transition exists only when every layer is connected: "
+             "keep the nodes connected in every layer to compute it.")
+    elif np.isfinite(om_star):
+        if omega > om_star:
+            print(f"Coupling omega = {fmt(omega)} is above the structural transition omega* = {om_star:.4g}: "
+                  "the layers behave as one network.")
+        else:
+            print(f"Coupling omega = {fmt(omega)} is below the structural transition omega* = {om_star:.4g}: "
+                  "the layers behave as separate networks.")
 
     report = os.path.join(outdir, f"report_{stem}_multilayer_{sub}.tsv")
     html = os.path.join(outdir, f"{stem}_multilayer_{sub}.html")
     payload = {"layers": ml.layer_names, "files": [os.path.basename(p) for p in files], "n": ml.n,
-               "omega": omega, "omega_star": om_star, "c": "inf" if math.isinf(c) else c,
+               "omega": omega, "omega_star": om_star, "omega_star_note": star_note,
+               "c": "inf" if math.isinf(c) else c,
                "normalize": normalize, "weights": describe_weights(weight_info),
                "missing": missing, "layer_table": lt}
 

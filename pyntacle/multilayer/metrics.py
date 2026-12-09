@@ -7,7 +7,7 @@ References
 - Versatility: De Domenico et al. 2015, Nat Commun 6:6868, doi:10.1038/ncomms7868.
 - Structural reducibility: De Domenico et al. 2015, Nat Commun 6:6864, doi:10.1038/ncomms7864.
 - Structural transition omega*: Radicchi & Arenas 2013, Nat Phys 9:717, doi:10.1038/nphys2761.
-- Participation coefficient of a multiplex: Battiston et al. 2014, Phys Rev E 89:032804,
+- Participation coefficient across layers: Battiston et al. 2014, Phys Rev E 89:032804,
   doi:10.1103/PhysRevE.89.032804.
 - Largest viable cluster: Baxter et al. 2012, Phys Rev Lett 109:248701,
   doi:10.1103/PhysRevLett.109.248701.
@@ -238,10 +238,23 @@ def lambda2_mean(ml, normalize="none"):
     return algebraic_connectivity(sum(laplacian(M) for M in ml.blocks(normalize)) / ml.L)
 
 
+def layer_components(ml):
+    """Connected components of each layer over all the nodes. A node without edges in a
+    layer, absent from its file included, is a component of its own there."""
+    return {name: len(ig.Graph(n=ml.n, edges=ml.edges[l].tolist()).connected_components())
+            for l, name in enumerate(ml.layer_names)}
+
+
 def omega_star(ml, normalize="none", lo=1e-4, hi=1e3, iters=30):
     """Coupling at which lambda2 of the supra-Laplacian stops equalling L * omega
     (Radicchi & Arenas 2013). Bisection on log omega: 30 halvings of 7 decades
-    leave a relative uncertainty below 2e-8."""
+    leave a relative uncertainty below 2e-8.
+
+    The transition exists only when every layer is connected. A piece cut off in
+    one layer (a node without edges there included) keeps lambda2 below L * omega
+    for every omega, so omega* is then not defined and NaN is returned."""
+    if any(k > 1 for k in layer_components(ml).values()):
+        return float("nan")
     on_line = lambda o: abs(lambda2(ml, o, normalize) - ml.L * o) <= 1e-7 * ml.L * o
     if not on_line(lo):
         return lo

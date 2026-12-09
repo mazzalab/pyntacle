@@ -111,6 +111,13 @@ For connected layers, the algebraic connectivity :math:`\lambda_2` of
 Pyntacle finds :math:`\omega^*` by bisection on :math:`\log\omega` and prints
 it on every run. ``describe`` also draws the curve :math:`\lambda_2(\omega)`.
 
+The transition exists only when every layer is connected. A node without edges
+in a layer, including a node absent from that layer's file, is a piece of its
+own there, and any piece cut off in one layer keeps :math:`\lambda_2` below
+:math:`L\,\omega` for every :math:`\omega`. In that case the report gives
+:math:`\omega^*` as not defined and names the layers that are not connected. To
+compute it, keep only the nodes connected in every layer.
+
 Central nodes (``versatility``)
 -------------------------------
 

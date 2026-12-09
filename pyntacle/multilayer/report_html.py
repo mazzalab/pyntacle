@@ -155,7 +155,9 @@ function exportSVG(svg, name){
 // ---------------------------------------------------------------- overview
 $("overview").innerHTML = D.layers.map((l, i) => `<li><b>${esc(l)}</b>: ${esc(D.files[i])} · ${D.layer_table.rows[i][3]} edges${D.missing[l] ? ` · ${D.missing[l]} nodes absent` : ""}</li>`).join("") +
   `<li><b>Nodes</b>: ${D.n}</li><li><b>Edge weights</b>: ${esc(D.weights)}</li><li><b>ω</b>: ${fmt(D.omega)} · <b>ω*</b>: ${fmt(D.omega_star)}</li><li><b>Switch cost c</b>: ${esc(D.c)} · <b>normalization</b>: ${esc(D.normalize)}</li>`;
-$("coupling").textContent = D.omega_star === null ? "" : (D.omega > D.omega_star
+$("coupling").textContent = D.omega_star === null
+  ? (D.omega_star_note ? `ω* is not defined: ${D.omega_star_note}; the structural transition exists only when every layer is connected.` : "")
+  : (D.omega > D.omega_star
   ? `ω = ${fmt(D.omega)} is above ω* = ${fmt(D.omega_star)}: the layers behave as one network.`
   : `ω = ${fmt(D.omega)} is below ω* = ${fmt(D.omega_star)}: the layers behave as separate networks.`);
 
