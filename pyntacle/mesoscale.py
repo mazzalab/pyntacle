@@ -1,8 +1,5 @@
-from igraph import Graph
 import numpy as np
 import pandas as pd
-import itertools
-from colorama import Fore, Style
 from pyntacle.utility import warn
 from collections import defaultdict as df
     
@@ -47,7 +44,7 @@ def gtom(graph, steps_m, verbose=False):
     num_nodes = len(graph.iNodes)
     
     # numerator and denominator in matrix form
-    def compute_ti(matrix_step):
+    def compute_gtom(matrix_step):
 
         # remove elements of the diagonal from the adj
         np.fill_diagonal(matrix_step, 0)
@@ -79,7 +76,7 @@ def gtom(graph, steps_m, verbose=False):
     cumulative = temp.copy().astype(float)
 
     # only the last step's matrix is kept; intermediate ones are printed when verbose
-    last = compute_ti(cumulative)
+    last = compute_gtom(cumulative)
 
     if verbose:
         print(f"GTOM matrix for step: {1}\n\n")
@@ -89,7 +86,7 @@ def gtom(graph, steps_m, verbose=False):
 
         temp = np.dot(temp, A)
         cumulative += temp
-        last = compute_ti(cumulative)
+        last = compute_gtom(cumulative)
 
         if verbose:
             print(f"GTOM matrix for step: {m+1}\n\n {pd.DataFrame(last, index=graph.vs['label'], columns=graph.vs['label']).round(3)}\n")

@@ -1,9 +1,6 @@
 from pyntacle.utility import report_logo
 """Percolation (SIR-like spreading with edge thresholds) and its HTML report."""
-from igraph import Graph
 import numpy as np
-import pandas as pd
-from colorama import Fore, Style
 import math
 import json
 from plotly import graph_objs as go

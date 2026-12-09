@@ -1,11 +1,9 @@
 from .cython_metrics import cython_greedy, cython_bruteforce, SetScorer, OPENMP
 
 import numpy as np
-from time import time
 
 import math
 import warnings
-import igraph as ig
 import pandas as pd
 
 # How many equally-scoring node sets a brute-force run reports. Symmetric networks

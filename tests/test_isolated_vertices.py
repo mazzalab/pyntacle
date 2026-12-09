@@ -2,7 +2,7 @@
 
 Half the codebase rebuilds a plain igraph view of the network with
 
-    ig.Graph(directed=False, vertex_attrs={...}, edges=grafo.get_edgelist(), ...)
+    ig.Graph(directed=False, vertex_attrs={...}, edges=graph.get_edgelist(), ...)
 
 Without an explicit ``n``, igraph sizes the new graph from the highest endpoint
 in the edge list, so any vertex whose index is above that -- i.e. any *trailing*

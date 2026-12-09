@@ -1,13 +1,9 @@
 import igraph as ig
 import matplotlib.pyplot as plt
-from statistics import mean
 import pandas as pd
 import numpy as np
 import os
 import math
-import itertools
-import pickle as pk
-import warnings
 from pyntacle.utility import *
 
 
@@ -75,23 +71,23 @@ class Graphtacle(ig.Graph, ig.GraphBase):
         
 
     @classmethod
-    def re(cls, grafo, func, fileType,sep=None, header=True, directed=False, weight=False, file="file_name"):
+    def re(cls, graph, func, fileType,sep=None, header=True, directed=False, weight=False, file="file_name"):
         """Rebuild a Graphtacle from an igraph graph (e.g. after removing
         nodes), keeping the weight views and their provenance."""
 
-        nodes = [v.index for v in grafo.vs]
-        edges = grafo.get_edgelist()
-        names = grafo.vs["name"]
-        labels = grafo.vs["label"]
+        nodes = [v.index for v in graph.vs]
+        edges = graph.get_edgelist()
+        names = graph.vs["name"]
+        labels = graph.vs["label"]
         graph_name = file
         function = func
         fileType = fileType
         
         views, info = None, None
         if weight:
-            weights = grafo.es["weight"]
-            views = {a: grafo.es[a] for a in cls.WEIGHT_VIEWS if a in grafo.es.attributes()}
-            info = getattr(grafo, "weight_info", None)
+            weights = graph.es["weight"]
+            views = {a: graph.es[a] for a in cls.WEIGHT_VIEWS if a in graph.es.attributes()}
+            info = getattr(graph, "weight_info", None)
         else:
             weights=1
         return cls(nodes,edges,names,labels,weights,directed,fileType,sep,header,graph_name, function,
@@ -129,24 +125,24 @@ class Graphtacle(ig.Graph, ig.GraphBase):
         fileType = str(fileType)
         
         if fileType=="matrix":
-            grafo=import_adjMatrix(file,sep,header,directed,weight)
+            graph=import_adjMatrix(file,sep,header,directed,weight)
         elif fileType=="edgelist":
-            grafo=import_edgeList(file,sep,header,directed,weight)
+            graph=import_edgeList(file,sep,header,directed,weight)
         elif fileType=="sif":
-            grafo=import_sif(file,sep,header,directed,weight)
+            graph=import_sif(file,sep,header,directed,weight)
         elif fileType=="dot":
-            grafo=import_dot(file,directed,weight)
+            graph=import_dot(file,directed,weight)
         else:
             raise TypeError("ERROR: Check the format of your file")
 
-        nodes = [v.index for v in grafo.vs]
-        edges = grafo.get_edgelist()
-        names = grafo.vs["name"]
-        labels = grafo.vs["label"]
+        nodes = [v.index for v in graph.vs]
+        edges = graph.get_edgelist()
+        names = graph.vs["name"]
+        labels = graph.vs["label"]
         
         views, info = None, None
         if weight:
-            raw = [float(number) for number in grafo.es["weight"]]
+            raw = [float(number) for number in graph.es["weight"]]
             if weight_type is None:
                 weights = raw
             else:

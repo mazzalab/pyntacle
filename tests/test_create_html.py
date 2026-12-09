@@ -11,14 +11,13 @@ import json
 
 import igraph as ig
 import pandas as pd
-import pytest
 
 from pyntacle.GraphTacle import Graphtacle
 from pyntacle import create_html
 from pyntacle.create_html import (
-    create_local_html, _LOCAL_LIVE_MAX_NODES, _LOCAL_STATIC_MAX_NODES,
-    create_keyplayer_html, _KP_STATIC_MAX_NODES,
-    create_groupcentrality_html, _GC_STATIC_MAX_NODES,
+    create_local_html, _LOCAL_LIVE_MAX_NODES,
+    create_keyplayer_html,
+    create_groupcentrality_html,
 )
 
 
@@ -71,7 +70,7 @@ def test_output_embeds_edge_list_not_dense_matrix(tmp_path):
 
 
 def test_removed_nodes_does_not_crash(tmp_path):
-    """Regression: str({grafo.removed}) raised TypeError for a list value."""
+    """Regression: str({graph.removed}) raised TypeError for a list value."""
     g = _graphtacle(ig.Graph.Famous("Zachary"), name="zachary")
     g.remove_node(["0", "1"])
     df = _metrics_df(g)
@@ -199,7 +198,7 @@ def test_keyplayer_output_embeds_edge_list_and_keyinfo(tmp_path):
 
 
 def test_keyplayer_removed_nodes_does_not_crash(tmp_path):
-    """Regression: str({grafo.removed}) raised TypeError for a list value."""
+    """Regression: str({graph.removed}) raised TypeError for a list value."""
     g = _graphtacle(ig.Graph.Famous("Zachary"), name="zachary")
     g.remove_node(["0", "1"])
 
@@ -293,7 +292,7 @@ def test_groupcentrality_output_embeds_edge_list_and_gcinfo(tmp_path):
 
 
 def test_groupcentrality_removed_nodes_does_not_crash(tmp_path):
-    """Regression: str({grafo.removed}) raised TypeError for a list value."""
+    """Regression: str({graph.removed}) raised TypeError for a list value."""
     g = _graphtacle(ig.Graph.Famous("Zachary"), name="zachary")
     g.remove_node(["0", "1"])
 

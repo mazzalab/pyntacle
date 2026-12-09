@@ -1,45 +1,44 @@
-import random
 import pandas as pd
 from .key_player import *
 
-def operation_selector(grafo,operation,node_names,distance_type="min",mdist=None):
+def operation_selector(graph,operation,node_names,distance_type="min",mdist=None):
 
     if operation=="degree":
-        result=grafo.group_degree(node_names)
+        result=graph.group_degree(node_names)
     elif operation=="closeness":
-        result=grafo.group_closeness(np_paths=None,nodes=node_names, distance_type=distance_type)
+        result=graph.group_closeness(np_paths=None,nodes=node_names, distance_type=distance_type)
     elif operation=="betweenness":
-        result=grafo.group_betweenness(node_names)
+        result=graph.group_betweenness(node_names)
     elif operation=="F":
-        temp_grafo = prune_graph(grafo, node_names)
+        temp_grafo = prune_graph(graph, node_names)
 
         if temp_grafo.ecount() == 0:
             result=1
         else:
             result=fragmentation(temp_grafo)
     elif operation=="dF":
-        temp_grafo = prune_graph(grafo, node_names)
+        temp_grafo = prune_graph(graph, node_names)
 
         if temp_grafo.ecount() == 0:
             result=1
         else:
             result=distance_fragmentation(temp_grafo)
     elif operation=="dR":
-        node_indices = [grafo.vs.find(name=name).index for name in node_names]            
-        result=distance_weighted_reach(grafo, nodes=node_indices)
+        node_indices = [graph.vs.find(name=name).index for name in node_names]            
+        result=distance_weighted_reach(graph, nodes=node_indices)
     elif operation=="mreach":
-        node_indices = [grafo.vs.find(name=name).index for name in node_names] 
-        result=reachability(grafo, mdist, nodes=node_indices)
+        node_indices = [graph.vs.find(name=name).index for name in node_names] 
+        result=reachability(graph, mdist, nodes=node_indices)
     else:
         raise KeyError(u"choose the correct function")
 
     return result
 
 
-def call_greedy(grafo,k_size,operation,distance_type="min",mdist=None,seed=None):
+def call_greedy(graph,k_size,operation,distance_type="min",mdist=None,seed=None):
 
-    node_names = grafo.vs()["name"]
-    node_indices =  grafo.iNodes
+    node_names = graph.vs()["name"]
+    node_indices =  graph.iNodes
     df_tmp=pd.DataFrame({"name":node_names,"indices":node_indices})
 
     # shuffle keeping names aligned with indices; the seed makes the starting
@@ -55,7 +54,7 @@ def call_greedy(grafo,k_size,operation,distance_type="min",mdist=None,seed=None)
     # in node order, not set order: the walk then depends on the seed alone
     notS = [x for x in node_names if x not in S_names]
 
-    optimization_score=operation_selector(grafo,operation,S_names,distance_type,mdist)
+    optimization_score=operation_selector(graph,operation,S_names,distance_type,mdist)
     nodeSet_score_history = {tuple(S_names): optimization_score}
     
     optimal_set_found = False
@@ -75,7 +74,7 @@ def call_greedy(grafo,k_size,operation,distance_type="min",mdist=None,seed=None)
                 if temp_node_set_tuple in nodeSet_score_history:
                     nodeSet_score[temp_node_set_tuple] = nodeSet_score_history[temp_node_set_tuple]
                 else:
-                    temp_node_func_value = operation_selector(grafo,operation,temp_node_set,distance_type,mdist)
+                    temp_node_func_value = operation_selector(graph,operation,temp_node_set,distance_type,mdist)
                     nodeSet_score[temp_node_set_tuple] = temp_node_func_value
                     nodeSet_score_history[temp_node_set_tuple] = temp_node_func_value
 
@@ -96,15 +95,15 @@ def call_greedy(grafo,k_size,operation,distance_type="min",mdist=None,seed=None)
 
 
 
-def call_all_greedy(grafo,k_size,operation,distance_type="min",mdist=None,function=None,seed=None):
+def call_all_greedy(graph,k_size,operation,distance_type="min",mdist=None,function=None,seed=None):
 
     results=[]
     if function=="groupcentrality":
         for oper in ["degree","closeness","betweenness"]:
-            results.append(call_greedy(grafo,k_size,oper,distance_type,mdist,seed))
+            results.append(call_greedy(graph,k_size,oper,distance_type,mdist,seed))
     elif function=="keyplayer":
         for oper in ["F","dF","dR","mreach"]:
-            results.append(call_greedy(grafo,k_size,oper,distance_type,mdist,seed))
+            results.append(call_greedy(graph,k_size,oper,distance_type,mdist,seed))
     else:
         raise KeyError(u"choose the correct function keyplayer | groupcentrality")
 

@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from pyntacle.multilayer.layers import Multilayer
-from pyntacle.multilayer.report_html import write_html, _json, MAX_DRAWN
+from pyntacle.multilayer.report_html import write_html, _json
 
 
 def tiny(names=("a", "b", "c", "d")):

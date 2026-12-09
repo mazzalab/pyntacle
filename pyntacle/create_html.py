@@ -1,7 +1,5 @@
 from pyntacle.utility import report_logo
 import os
-import pandas as pd
-import numpy as np
 import json
 import html
 
@@ -14,35 +12,35 @@ _LOCAL_STATIC_MAX_NODES = 3000  # <= this: force layout is settled once, then fr
 _LOCAL_STATIC_MAX_EDGES = 8000  # either cap crossed -> network view skipped, table-only
 
 
-def create_local_html(df_metrics, grafo, outdir):
-	"""Write the interactive local-metrics report (<name>_local.html).
+def create_local_html(df_metrics, graph, outdir):
+    """Write the interactive local-metrics report (<name>_local.html).
 
 	The network is written as an edge list, so the file grows with the
 	number of edges. Graphs beyond _LOCAL_STATIC_MAX_NODES or
 	_LOCAL_STATIC_MAX_EDGES get the table only.
 	"""
-	n_nodes = grafo.vcount()
-	n_edges = grafo.ecount()
-	node_names = list(grafo.vs["name"])
-	edges = grafo.get_edgelist()  # [(i, j), ...] vertex-index pairs, aligned to node_names
-	metric_cols = [c for c in df_metrics.columns if c != "Node Name"]
-	all_cols = ["Node Name"] + metric_cols
+    n_nodes = graph.vcount()
+    n_edges = graph.ecount()
+    node_names = list(graph.vs["name"])
+    edges = graph.get_edgelist()  # [(i, j), ...] vertex-index pairs, aligned to node_names
+    metric_cols = [c for c in df_metrics.columns if c != "Node Name"]
+    all_cols = ["Node Name"] + metric_cols
 
-	records = df_metrics.to_dict(orient="records")
+    records = df_metrics.to_dict(orient="records")
 
-	render_network = (n_nodes <= _LOCAL_STATIC_MAX_NODES) and (n_edges <= _LOCAL_STATIC_MAX_EDGES)
-	live_animated = render_network and (n_nodes <= _LOCAL_LIVE_MAX_NODES)
+    render_network = (n_nodes <= _LOCAL_STATIC_MAX_NODES) and (n_edges <= _LOCAL_STATIC_MAX_EDGES)
+    live_animated = render_network and (n_nodes <= _LOCAL_LIVE_MAX_NODES)
 
-	info_items = (
-		"<li>Removed nodes: " + str(grafo.removed) + "</li>"
-		"<li>Number of components: " + str(len(grafo.components())) + "</li>"
-		"<li>Number of Nodes: " + str(n_nodes) + "</li>"
-		"<li>Number of Edges: " + str(n_edges) + "</li>"
-	)
+    info_items = (
+        "<li>Removed nodes: " + str(graph.removed) + "</li>"
+        "<li>Number of components: " + str(len(graph.components())) + "</li>"
+        "<li>Number of Nodes: " + str(n_nodes) + "</li>"
+        "<li>Number of Edges: " + str(n_edges) + "</li>"
+    )
 
-	name_output = str(grafo.name) + ".svg"
+    name_output = str(graph.name) + ".svg"
 
-	head = """<!DOCTYPE html>
+    head = """<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -106,22 +104,22 @@ table.metrics-table th{cursor:pointer;color:var(--accent);white-space:nowrap;}
 <body>
 <div class="topbar">
     """ + report_logo() + """
-    <h1>Local Metrics Report &mdash; """ + str(grafo.name) + """</h1>
+    <h1>Local Metrics Report &mdash; """ + str(graph.name) + """</h1>
 </div>
 <div class="app-shell">
 <div>
 """
 
-	sidebar_overview = """
+    sidebar_overview = """
 <div class="panel">
     <h2>Network Overview</h2>
     <ul class="overview-list">""" + info_items + """</ul>
 </div>
 """
 
-	if render_network:
-		warning_html = ""
-		main_panel = """
+    if render_network:
+        warning_html = ""
+        main_panel = """
 <div class="panel">
     <div class="graph-toolbar">
         <button id="export-svg-btn" class="btn-modern">Export SVG</button>
@@ -136,7 +134,7 @@ table.metrics-table th{cursor:pointer;color:var(--accent);white-space:nowrap;}
     </div>
 </div>
 """
-		sidebar_controls = """
+        sidebar_controls = """
 <div class="panel">
     <h2>Search</h2>
     <div class="field-row">
@@ -149,8 +147,8 @@ table.metrics-table th{cursor:pointer;color:var(--accent);white-space:nowrap;}
     <h2>Filter by metric</h2>
     <div class="field-row">
         <select id="metric-select">""" + "".join(
-			'<option value="{0}">{0}</option>'.format(m) for m in metric_cols
-		) + """</select>
+            '<option value="{0}">{0}</option>'.format(m) for m in metric_cols
+        ) + """</select>
     </div>
     <div class="range-row">
         <label>Minimum</label>
@@ -163,22 +161,22 @@ table.metrics-table th{cursor:pointer;color:var(--accent);white-space:nowrap;}
     <div id="range-readout" style="font-size:.8rem;color:var(--text-soft);"></div>
 </div>
 """
-		popup_html = """
+        popup_html = """
 <div id="node-popup" class="node-popup">
     <span class="popup-close" id="popup-close">&times;</span>
     <h3 id="popup-title"></h3>
     <table><tbody id="popup-body"></tbody></table>
 </div>
 """
-		table_html = ""
-	else:
-		warning_html = (
-			'<div class="warning-banner">This network has ' + str(n_nodes) + ' nodes and '
-			+ str(n_edges) + ' edges, above the practical limit for a smooth interactive layout '
-			'(' + str(_LOCAL_STATIC_MAX_NODES) + ' nodes / ' + str(_LOCAL_STATIC_MAX_EDGES) + ' edges). '
-			'Showing the metrics table only &mdash; no network view was built.</div>'
-		)
-		main_panel = """
+        table_html = ""
+    else:
+        warning_html = (
+            '<div class="warning-banner">This network has ' + str(n_nodes) + ' nodes and '
+            + str(n_edges) + ' edges, above the practical limit for a smooth interactive layout '
+            '(' + str(_LOCAL_STATIC_MAX_NODES) + ' nodes / ' + str(_LOCAL_STATIC_MAX_EDGES) + ' edges). '
+            'Showing the metrics table only &mdash; no network view was built.</div>'
+        )
+        main_panel = """
 <div class="panel">
     <h2>Metrics table</h2>
     <div class="field-row"><input type="text" id="table-search" placeholder="Filter by node name" style="width:100%;"></div>
@@ -190,18 +188,18 @@ table.metrics-table th{cursor:pointer;color:var(--accent);white-space:nowrap;}
     </div>
 </div>
 """
-		sidebar_controls = ""
-		popup_html = ""
-		table_html = ""
+        sidebar_controls = ""
+        popup_html = ""
+        table_html = ""
 
-	body_top = head + warning_html + main_panel + "</div><div>" + sidebar_overview + sidebar_controls + "</div></div>" + popup_html + table_html
+    body_top = head + warning_html + main_panel + "</div><div>" + sidebar_overview + sidebar_controls + "</div></div>" + popup_html + table_html
 
-	script_open = """
+    script_open = """
 <script>
 """
 
-	if render_network:
-		script_body = """
+    if render_network:
+        script_body = """
 (function(){
 var NODE_NAMES = """ + json.dumps(node_names) + """;
 var EDGES = """ + json.dumps(edges) + """;
@@ -483,8 +481,8 @@ document.getElementById("export-svg-btn").addEventListener("click", downloadSVG)
 document.getElementById("export-png-btn").addEventListener("click", downloadPNG);
 })();
 """
-	else:
-		script_body = """
+    else:
+        script_body = """
 (function(){
 var METRICS = """ + json.dumps(records) + """;
 var COLS = """ + json.dumps(all_cols) + """;
@@ -525,18 +523,18 @@ Array.prototype.forEach.call(table.querySelectorAll("th"), function(th, idx){
 })();
 """
 
-	script_close = """
+    script_close = """
 </script>
 </body>
 </html>
 """
 
-	final_string = body_top + script_open + script_body + script_close
+    final_string = body_top + script_open + script_body + script_close
 
-	path = os.path.join(outdir or ".", grafo.name + "_local.html")
-	with open(path, 'w') as f:
-	    f.write(final_string)
-	return path
+    path = os.path.join(outdir or ".", graph.name + "_local.html")
+    with open(path, 'w') as f:
+        f.write(final_string)
+    return path
 
 
 # rendering tiers, as for the local report
@@ -545,7 +543,7 @@ _KP_STATIC_MAX_NODES = 3000
 _KP_STATIC_MAX_EDGES = 8000
 
 
-def create_keyplayer_html(df_metrics, grafo, outdir, filename):
+def create_keyplayer_html(df_metrics, graph, outdir, filename):
     """Write the interactive keyplayer report (<filename>_keyplayer.html).
 
     df_metrics has one row per key-player metric with the columns Operation,
@@ -553,10 +551,10 @@ def create_keyplayer_html(df_metrics, grafo, outdir, filename):
     and NOptimal (how many sets reach the optimum). The network is written as
     an edge list.
     """
-    n_nodes = grafo.vcount()
-    n_edges = grafo.ecount()
-    node_names = list(grafo.vs["name"])
-    edges = grafo.get_edgelist()
+    n_nodes = graph.vcount()
+    n_edges = graph.ecount()
+    node_names = list(graph.vs["name"])
+    edges = graph.get_edgelist()
     records = df_metrics.to_dict(orient="records")
     operations = [r["Operation"] for r in records]
 
@@ -564,8 +562,8 @@ def create_keyplayer_html(df_metrics, grafo, outdir, filename):
     live_animated = render_network and (n_nodes <= _KP_LIVE_MAX_NODES)
 
     info_items = (
-        "<li>Removed nodes: " + str(grafo.removed) + "</li>"
-        "<li>Number of components: " + str(len(grafo.components())) + "</li>"
+        "<li>Removed nodes: " + str(graph.removed) + "</li>"
+        "<li>Number of components: " + str(len(graph.components())) + "</li>"
         "<li>Number of Nodes: " + str(n_nodes) + "</li>"
         "<li>Number of Edges: " + str(n_edges) + "</li>"
     )
@@ -1032,7 +1030,7 @@ _GC_STATIC_MAX_NODES = 3000
 _GC_STATIC_MAX_EDGES = 8000
 
 
-def create_groupcentrality_html(df_metrics, grafo, outdir, filename):
+def create_groupcentrality_html(df_metrics, graph, outdir, filename):
     """Write the interactive group centrality report (<filename>_groupcentrality.html).
 
     df_metrics has one row per group-centrality metric (degree, betweenness,
@@ -1040,10 +1038,10 @@ def create_groupcentrality_html(df_metrics, grafo, outdir, filename):
     Score, plus Ties (every optimal set) and NOptimal (how many sets reach
     the optimum). The network is written as an edge list.
     """
-    n_nodes = grafo.vcount()
-    n_edges = grafo.ecount()
-    node_names = list(grafo.vs["name"])
-    edges = grafo.get_edgelist()
+    n_nodes = graph.vcount()
+    n_edges = graph.ecount()
+    node_names = list(graph.vs["name"])
+    edges = graph.get_edgelist()
     records = df_metrics.to_dict(orient="records")
     operations = [r["Operation"] for r in records]
 
@@ -1051,8 +1049,8 @@ def create_groupcentrality_html(df_metrics, grafo, outdir, filename):
     live_animated = render_network and (n_nodes <= _GC_LIVE_MAX_NODES)
 
     info_items = (
-        "<li>Removed nodes: " + str(grafo.removed) + "</li>"
-        "<li>Number of components: " + str(len(grafo.components())) + "</li>"
+        "<li>Removed nodes: " + str(graph.removed) + "</li>"
+        "<li>Number of components: " + str(len(graph.components())) + "</li>"
         "<li>Number of Nodes: " + str(n_nodes) + "</li>"
         "<li>Number of Edges: " + str(n_edges) + "</li>"
     )

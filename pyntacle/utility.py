@@ -1,10 +1,7 @@
 import pandas as pd
 import igraph as ig
 import numpy as np
-from itertools import repeat
 from colorama import Fore, Style
-import csv
-import matplotlib.pyplot as plt
 import warnings
 import math
 
@@ -41,40 +38,40 @@ def import_adjMatrix(file, sep=None, header=True, directed=False, weight=False):
                              "network; add -d to read it as directed")
 
     if weight:
-        grafo = ig.Graph.Weighted_Adjacency(adjMatrix.values.tolist(), mode=mode, attr="weight") 
-        grafo.es["width"] = grafo.es["weight"]
+        graph = ig.Graph.Weighted_Adjacency(adjMatrix.values.tolist(), mode=mode, attr="weight") 
+        graph.es["width"] = graph.es["weight"]
     else:
         cells = adjMatrix.values
         if not np.isin(cells, (0, 1)).all():
             print("NOTE: the matrix holds values other than 0 and 1; without -w every non-zero "
                   "cell is one edge")
-        grafo = ig.Graph.Adjacency((cells != 0).astype(int).tolist(), mode=mode)
-    grafo.vs["name"] = node_names
-    grafo.vs["label"] = node_names
-    drop_loops_and_duplicates(grafo)
+        graph = ig.Graph.Adjacency((cells != 0).astype(int).tolist(), mode=mode)
+    graph.vs["name"] = node_names
+    graph.vs["label"] = node_names
+    drop_loops_and_duplicates(graph)
 
-    return grafo
+    return graph
 
 
 # ---- edge list ----
 
-def drop_loops_and_duplicates(grafo):
+def drop_loops_and_duplicates(graph):
     """Remove self-loops and merge parallel edges, keeping the largest weight.
 
     Both would corrupt the adjacency view of the compiled kernels (a loop on
     the diagonal, a duplicate read as weight 2); directed graphs included.
     """
-    loops = sum(1 for e in grafo.es if e.source == e.target)
-    pairs = [e.tuple if grafo.is_directed() else (min(e.tuple), max(e.tuple))
-             for e in grafo.es if e.source != e.target]
+    loops = sum(1 for e in graph.es if e.source == e.target)
+    pairs = [e.tuple if graph.is_directed() else (min(e.tuple), max(e.tuple))
+             for e in graph.es if e.source != e.target]
     duplicates = len(pairs) - len(set(pairs))
     if loops:
         warn(f"removed {loops} self-loop(s) from the input network")
     if duplicates:
         warn(f"merged {duplicates} parallel edge(s), keeping the largest weight")
     if loops or duplicates:
-        combine = {a: max for a in grafo.es.attributes()} if grafo.es.attributes() else None
-        grafo.simplify(multiple=True, loops=True, combine_edges=combine)
+        combine = {a: max for a in graph.es.attributes()} if graph.es.attributes() else None
+        graph.simplify(multiple=True, loops=True, combine_edges=combine)
 
 
 def edgeGraph(df_edge, weight, directed=False):
@@ -83,11 +80,11 @@ def edgeGraph(df_edge, weight, directed=False):
     df_edge = df_edge.copy()
     for column in df_edge.columns[:2]:
         df_edge[column] = df_edge[column].astype(str)
-    grafo = ig.Graph.TupleList(df_edge.values.tolist(), directed=directed, weights=weight)
-    drop_loops_and_duplicates(grafo)
-    grafo.vs["label"] = list(grafo.vs["name"])
+    graph = ig.Graph.TupleList(df_edge.values.tolist(), directed=directed, weights=weight)
+    drop_loops_and_duplicates(graph)
+    graph.vs["label"] = list(graph.vs["name"])
 
-    return grafo
+    return graph
 
 
 def _weight_column(df_edge, weight, column):
@@ -124,9 +121,9 @@ def import_edgeList(file, sep= None, header=True, directed=False, weight=False):
     df_edge = df_edge.iloc[:, :2].copy()
     df_edge["weight"] = weights
 
-    grafo = edgeGraph(df_edge, weight, directed)
+    graph = edgeGraph(df_edge, weight, directed)
 
-    return grafo
+    return graph
 
 
 # ---- SIF ----
@@ -149,9 +146,9 @@ def import_sif(file, sep= None, header=True, directed=False, weight=False):
     df_edge = df_edge.iloc[:, [0, 2]].copy()
     df_edge["weight"] = weights
 
-    grafo = edgeGraph(df_edge, weight, directed)
+    graph = edgeGraph(df_edge, weight, directed)
 
-    return grafo
+    return graph
 
 
 # ---- DOT ----
@@ -160,14 +157,14 @@ def import_dot(file, directed=False, weight=False):
     import pygraphviz as gdot
     import warnings
     
-    grafo = ig.Graph(directed=directed)
+    graph = ig.Graph(directed=directed)
     try:
         gviz = gdot.AGraph(file)
     except Exception as err:
         raise ValueError(f"could not read {file} as DOT ({err}). Check -t.")
 
-    grafo.add_vertices(gviz.nodes())
-    grafo.add_edges(gviz.edges())
+    graph.add_vertices(gviz.nodes())
+    graph.add_edges(gviz.edges())
     
     if gviz.is_directed() and not directed:
         warn("the DOT file declares a directed graph; it is read as undirected (add -d to keep the directions)")
@@ -185,8 +182,8 @@ def import_dot(file, directed=False, weight=False):
             except (TypeError, ValueError):
                 bad = next(w for w in raw if not _is_number(w))
                 raise ValueError(f"every DOT edge needs a numeric weight attribute with -w (found {bad!r})")
-        grafo.es["weight"] = weights
-        grafo.es["width"] = grafo.es["weight"]
+        graph.es["weight"] = weights
+        graph.es["width"] = graph.es["weight"]
 
     names=[]
     for node in gviz.nodes():
@@ -195,11 +192,11 @@ def import_dot(file, directed=False, weight=False):
     # every vertex needs a name: fall back to the DOT node ids
     if None in names:
         names = [str(node) for node in gviz.nodes()]
-    grafo.vs["label"] = names
-    grafo.vs["name"] = names
-    drop_loops_and_duplicates(grafo)
+    graph.vs["label"] = names
+    graph.vs["name"] = names
+    drop_loops_and_duplicates(graph)
 
-    return grafo
+    return graph
 
 
 def _is_number(value):
@@ -214,8 +211,8 @@ def _is_number(value):
 
 # ---- helpers ----
 
-def plain_copy(grafo, directed=None, with_weights=True):
-    """Plain igraph copy of ``grafo``, vertex count included.
+def plain_copy(graph, directed=None, with_weights=True):
+    """Plain igraph copy of ``graph``, vertex count included.
 
     The Graphtacle subclass cannot be copied with ``induced_subgraph`` or
     ``copy`` (its ``__init__`` takes a fixed positional signature and chokes on
@@ -232,7 +229,7 @@ def plain_copy(grafo, directed=None, with_weights=True):
     loaded and printed perfectly.
 
     Args:
-        grafo: Source graph (Graphtacle or plain igraph Graph).
+        graph: Source graph (Graphtacle or plain igraph Graph).
         directed (bool | None): Orientation of the copy. None keeps the source's.
         with_weights (bool): Carry the ``weight`` edge attribute, and the
             ``raw_weight``/``affinity``/``sign`` views, when present.
@@ -244,18 +241,18 @@ def plain_copy(grafo, directed=None, with_weights=True):
     if with_weights:
         # the weight views travel with the distance (see weight_views)
         for key in ("weight", "raw_weight", "affinity", "sign"):
-            if key in grafo.es.attributes():
-                attrs[key] = grafo.es[key]
+            if key in graph.es.attributes():
+                attrs[key] = graph.es[key]
 
     vertex_attrs = {}
     for key in ("name", "label"):
-        if key in grafo.vs.attributes():
-            vertex_attrs[key] = grafo.vs[key]
+        if key in graph.vs.attributes():
+            vertex_attrs[key] = graph.vs[key]
 
-    return ig.Graph(n=grafo.vcount(),
-                    directed=grafo.is_directed() if directed is None else directed,
+    return ig.Graph(n=graph.vcount(),
+                    directed=graph.is_directed() if directed is None else directed,
                     vertex_attrs=vertex_attrs,
-                    edges=grafo.get_edgelist(),
+                    edges=graph.get_edgelist(),
                     edge_attrs=attrs)
 
 
@@ -385,16 +382,16 @@ def capo_dist(path_list,distance_type):
     else:
         raise ValueError(u"'distance' is wrong")
 
-def get_connected_subgraph(grafo, giant=True):
+def get_connected_subgraph(graph, giant=True):
 
-    components=grafo.clusters(mode='weak')
+    components=graph.clusters(mode='weak')
     if giant:
         # Get the indices of the nodes in the largest connected component
         largest_component_name = components.giant().vs["name"]
         # Create a subgraph that includes only the nodes in the largest connected component
-        subgraph = grafo.subgraph(largest_component_name)
+        subgraph = graph.subgraph(largest_component_name)
     else:
-        subgraph = grafo
+        subgraph = graph
 
     return subgraph
 
@@ -428,30 +425,30 @@ def round_report(df):
     return df
 
 
-def component_table(grafo):
+def component_table(graph):
     """One row per node: its connected component (1 = the largest) and degree.
 
     The report of `extract` and `set`; the network itself is written next to it.
     Components of equal size are numbered in the order of their first node.
     """
-    comps = sorted(grafo.connected_components(mode="weak"), key=lambda c: (-len(c), min(c)))
+    comps = sorted(graph.connected_components(mode="weak"), key=lambda c: (-len(c), min(c)))
     rank = {v: i for i, comp in enumerate(comps, start=1) for v in comp}
-    degree = grafo.degree()
-    names = grafo.vs["name"]
-    order = sorted(range(grafo.vcount()), key=lambda v: (rank[v], v))
+    degree = graph.degree()
+    names = graph.vs["name"]
+    order = sorted(range(graph.vcount()), key=lambda v: (rank[v], v))
     return pd.DataFrame({"Node": [names[v] for v in order],
                          "Component": [rank[v] for v in order],
                          "Degree": [degree[v] for v in order]})
 
 
-def _components_by_size(grafo):
-    comps = grafo.connected_components(mode="weak")
+def _components_by_size(graph):
+    comps = graph.connected_components(mode="weak")
     return comps, sorted(range(len(comps)), key=lambda i: (-len(comps[i]), min(comps[i])))
 
 
-def _keep_components(grafo, comps, chosen):
+def _keep_components(graph, comps, chosen):
     keep = sorted(v for i in chosen for v in comps[i])
-    out = grafo.induced_subgraph(keep)
+    out = graph.induced_subgraph(keep)
     if out.ecount() == 0:
         raise ValueError("the selected components have no edges, so there is no network to write")
     return out, component_table(out)
@@ -494,28 +491,28 @@ def set_operation(g1, g2, operation):
     return out
 
 
-def extract_and_df(grafo, ncomponents=False):
+def extract_and_df(graph, ncomponents=False):
     """The largest component, the n largest (n > 0), or all but the n smallest (n < 0)."""
-    comps, by_size = _components_by_size(grafo)
+    comps, by_size = _components_by_size(graph)
     n = int(ncomponents) if ncomponents else 1
     if abs(n) > len(comps) or (n < 0 and abs(n) == len(comps)):
         raise ValueError(f"the network has {len(comps)} component(s): cannot "
                          + (f"keep the {n} largest" if n > 0 else f"drop the {-n} smallest"))
-    return _keep_components(grafo, comps, by_size[:n])
+    return _keep_components(graph, comps, by_size[:n])
 
 
-def selecting_component(grafo, selectedComponent):
+def selecting_component(graph, selectedComponent):
     """The n-th largest component (1 = the largest)."""
-    comps, by_size = _components_by_size(grafo)
+    comps, by_size = _components_by_size(graph)
     n = int(selectedComponent)
     if not 1 <= n <= len(comps):
         raise ValueError(f"the network has {len(comps)} component(s): -sc must be between 1 and {len(comps)}")
-    return _keep_components(grafo, comps, [by_size[n - 1]])
+    return _keep_components(graph, comps, [by_size[n - 1]])
 
 
-def components_by_nodes(grafo, node_list):
+def components_by_nodes(graph, node_list):
     """Every component that contains at least one of the given nodes."""
-    g = plain_copy(grafo, directed=False)
+    g = plain_copy(graph, directed=False)
     unknown = sorted(set(node_list) - set(g.vs["name"]))
     if unknown:
         raise ValueError("nodes not in the network: " + ", ".join(unknown))

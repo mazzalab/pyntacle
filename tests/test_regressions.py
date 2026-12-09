@@ -67,7 +67,7 @@ def test_sgd_operation_selector_handles_dF(zachary):
 
     stochastic_gradient_descent.operation_selector built the temp graph without
     edge_attrs={"weight": ...}, then distance_fragmentation_Borgatti read
-    grafo.es["weight"].
+    graph.es["weight"].
     """
     result = sgd.operation_selector(zachary, "dF", ["0", "33"], mdist=2)
     assert math.isfinite(result)
