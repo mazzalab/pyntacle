@@ -411,7 +411,9 @@ def round_report(df):
     network (e.g. 0.00024) as 0.0. Values below 1e-10 are written as 0.
     """
     df = df.copy()
-    for col in df.columns[[np.issubdtype(t, np.floating) for t in df.dtypes]]:
+    # pd.api.types, not np.issubdtype: pandas 3 stores text columns with a
+    # pandas string dtype that numpy cannot interpret
+    for col in df.columns[[pd.api.types.is_float_dtype(t) for t in df.dtypes]]:
         x = df[col].to_numpy(dtype=float)
         # below 1e-10 a value is floating-point noise (e.g. 7.99e-18 for a zero
         # eigenvector score), not a measure
