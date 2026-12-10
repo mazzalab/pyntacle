@@ -1,0 +1,4 @@
+# Source distribution: the Cython sources are needed to build from the sdist
+include CHANGELOG.md
+recursive-include pyntacle/_ext *.pyx *.pxd *.c
+global-exclude *.so *.py[cod]
