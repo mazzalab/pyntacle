@@ -46,6 +46,42 @@ jobs:
           pyntacle keyplayer kp-finder -t edgelist -i "$GITHUB_WORKSPACE/examples/figure_8.egl" \
             -k 2 -oper all -a greedy --seed 1 --no-plot -o out
 
+  # the oldest and newest Python that conda-forge builds for (3.11 to 3.14),
+  # with the latest python-igraph
+  tests-latest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          python-version: ${{ matrix.python }}
+          activate-environment: pyntacle
+          conda-remove-defaults: true
+
+      - name: Dependencies
+        run: |
+          conda install -y "cython>=3.0" python-igraph numpy pandas matplotlib pycairo \
+            pygraphviz plotly colorama scipy "scikit-learn<1.8" statsmodels pytest psutil
+          if [ "$RUNNER_OS" = "macOS" ]; then conda install -y llvm-openmp; fi
+
+      - name: Compile the extensions in place, with OpenMP
+        run: |
+          python setup.py build_ext --inplace
+          python -c "from pyntacle._ext.wrapper import OPENMP; assert OPENMP, 'built without OpenMP'"
+
+      - name: Test suite
+        run: python -m pytest tests -q
+
   docs:
     runs-on: ubuntu-latest
     defaults:
