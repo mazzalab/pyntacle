@@ -70,7 +70,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          conda install -y "cython>=3.0" python-igraph numpy pandas matplotlib pycairo \
+          conda install -y setuptools "cython>=3.0" python-igraph numpy pandas matplotlib pycairo \
             pygraphviz plotly colorama scipy "scikit-learn<1.8" statsmodels pytest psutil
           if [ "$RUNNER_OS" = "macOS" ]; then conda install -y llvm-openmp; fi
 
