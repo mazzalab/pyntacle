@@ -128,7 +128,10 @@ setup(
         "colorama>=0.4",
     ],
     extras_require={
-        "omics": ["scipy>=1.9", "scikit-learn>=1.1", "statsmodels>=0.13"],
+        # scikit-learn 1.8 and 1.9: graphical_lasso runs to max_iter with a
+        # negative duality gap on fits that 1.7 ends in two iterations, which
+        # changes the StARS convergence counts of pyntacle omics metagenomics
+        "omics": ["scipy>=1.9", "scikit-learn>=1.1,<1.8", "statsmodels>=0.13"],
         "omics-annotation": ["mygene"],
     },
     entry_points={"console_scripts": ["pyntacle = pyntacle.main:cli"]},

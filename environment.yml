@@ -25,7 +25,7 @@ dependencies:
   - colorama
   # pyntacle omics
   - scipy
-  - scikit-learn
+  - scikit-learn<1.8
   - statsmodels
   # test suite
   - pytest
