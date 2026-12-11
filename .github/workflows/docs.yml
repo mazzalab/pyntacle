@@ -1,0 +1,58 @@
+name: docs
+
+# Builds the Sphinx documentation and publishes it on GitHub Pages
+# (https://mazzalab.github.io/pyntacle/) on every push to master.
+# One-time setting, by a repository admin: Settings > Pages >
+# Build and deployment > Source: GitHub Actions.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one deployment at a time; a newer push replaces a queued one
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          environment-file: environment.yml
+          activate-environment: pyntacle
+          conda-remove-defaults: true
+
+      - name: Build the documentation, warnings as errors
+        run: |
+          pip install -r Documentation/requirements.txt
+          sphinx-build -W --keep-going -b html Documentation/source Documentation/build/html
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: Documentation/build/html
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

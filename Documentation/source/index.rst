@@ -123,4 +123,3 @@ Links
 -----
 
 * `GitHub <https://github.com/mazzalab/pyntacle/>`_
-* `Website <https://pyntacle.css-mendel.it/>`_

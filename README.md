@@ -1,5 +1,7 @@
 # Pyntacle
 
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-brightgreen)](https://mazzalab.github.io/pyntacle/)
+
 <p align="center">
   <img src="Documentation/source/_static/pyntacle_workflow.png" width="900"
        alt="Pyntacle workflow: network files or omics profiles are read into the Graphtacle object, analyzed by the commands and written as TSV reports, figures and interactive HTML">
@@ -32,6 +34,10 @@ each metric reads the view it needs.
 
 Coming from Pyntacle 1.3.2? Version 2.0 has a new command line and a few
 metrics give different values: [CHANGELOG.md](CHANGELOG.md) lists every change.
+
+## Documentation
+
+The full documentation is at <https://mazzalab.github.io/pyntacle/>.
 
 ## Installation
 
