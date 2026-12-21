@@ -1,9 +1,27 @@
 Installation & Setup
 ====================
 
-Pyntacle is installed from source into a conda environment. Conda provides
-Python and the dependencies; ``pip`` then compiles Pyntacle's Cython
-extensions with the system's C compiler and installs the ``pyntacle`` command.
+Pyntacle is installed from PyPI or from source into a conda environment. In
+both cases ``pip`` compiles Pyntacle's Cython extensions with the system's C
+compiler and installs the ``pyntacle`` command.
+
+From PyPI
+---------
+
+With a C compiler (see Requirements below):
+
+.. code-block:: bash
+
+   pip install pyntacle              # or "pyntacle[omics]" for the omics command
+   pyntacle --help
+
+igraph draws the network figures with the cairo library of the system,
+through ``cairocffi``, which pip installs with Pyntacle. Most Linux systems
+have cairo (``libcairo2``); on macOS run ``brew install cairo``. Without cairo
+the figures are drawn with matplotlib. On macOS, ``brew install libomp``
+before installing lets the searches run on several threads (``-np``).
+
+The rest of this page installs from source, with conda.
 
 Requirements
 ------------

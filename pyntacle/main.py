@@ -19,7 +19,7 @@ from pyntacle._ext.wrapper import (cython_wrapper_greedy, cython_wrapper_info, K
                                    DEFAULT_MAX_TIES, OPENMP)
 
 from pyntacle.parser import create_parser
-from pyntacle.GraphTacle import Graphtacle
+from pyntacle.GraphTacle import Graphtacle, draw_network
 from pyntacle.algorithms.group_centrality import *
 from pyntacle.algorithms.key_player import *
 from pyntacle.utility import *
@@ -627,8 +627,8 @@ def main(args):
             if args.subcommand == "union":
                 g.plot_set(filename, filename2, g1_names, g2_names, path)
             else:
-                ig.plot(plain_copy(g), opacity=0.7, target=path,
-                        vertex_label=g.vs["name"], bbox=(1000, 1000), edge_width=0.8, vertex_size=15)
+                draw_network(plain_copy(g), path, opacity=0.7,
+                             vertex_label=g.vs["name"], bbox=(1000, 1000), edge_width=0.8, vertex_size=15)
             written.append(("Figure", path))
         # the generic figure at the end would draw the same network again
         no_plot = True
@@ -844,7 +844,7 @@ def main(args):
             for i, c in community_graphs.items():
                 if c.vcount() <= 20:
                     path = os.path.join(outdir, f"{filename}_community_{i}.{args.format}")
-                    ig.plot(c, target=path, bbox=(600, 600), vertex_label=c.vs["name"], vertex_color="#BDC3C7")
+                    draw_network(c, path, bbox=(600, 600), vertex_label=c.vs["name"], vertex_color="#BDC3C7")
                     written.append(("Figure", path))
         print("")
         show_table(df)
@@ -865,8 +865,8 @@ def main(args):
 
         if not no_plot:
             path = os.path.join(outdir, f"{filename}_{g.function}.{args.format}")
-            ig.plot(plain_copy(g), opacity=0.7, target=path, bbox=(1000, 1000), edge_width=0.8,
-                    vertex_size=15, vertex_label_size=2.5)
+            draw_network(plain_copy(g), path, opacity=0.7, bbox=(1000, 1000), edge_width=0.8,
+                         vertex_size=15, vertex_label_size=2.5)
             written.append(("Figure", path))
 
         stem = f"report_{g.name}_{g.function}" + (f"_{g.sub_func}" if g.sub_func else "")
@@ -965,7 +965,7 @@ def main(args):
                 stem = f"{filename}_{g.function}_{g.sub_func}" if g.sub_func else f"{filename}_{g.function}"
                 style["vertex_label_size"] = 2.5
             path = os.path.join(outdir, f"{stem}.{args.format}")
-            ig.plot(plain_copy(g), opacity=0.7, target=path, bbox=(1000, 1000), edge_width=0.8, vertex_size=15, **style)
+            draw_network(plain_copy(g), path, opacity=0.7, bbox=(1000, 1000), edge_width=0.8, vertex_size=15, **style)
             written.append(("Figure", path))
 
     for label, path in written:

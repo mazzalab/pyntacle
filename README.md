@@ -3,7 +3,7 @@
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-brightgreen)](https://mazzalab.github.io/pyntacle/)
 
 <p align="center">
-  <img src="Documentation/source/_static/pyntacle_workflow.png" width="900"
+  <img src="https://raw.githubusercontent.com/mazzalab/pyntacle/master/Documentation/source/_static/pyntacle_workflow.png" width="900"
        alt="Pyntacle workflow: network files or omics profiles are read into the Graphtacle object, analyzed by the commands and written as TSV reports, figures and interactive HTML">
 </p>
 
@@ -33,7 +33,7 @@ Edge weights can be declared as distances, affinities or signed associations:
 each metric reads the view it needs.
 
 Coming from Pyntacle 1.3.2? Version 2.0 has a new command line and a few
-metrics give different values: [CHANGELOG.md](CHANGELOG.md) lists every change.
+metrics give different values: [CHANGELOG.md](https://github.com/mazzalab/pyntacle/blob/master/CHANGELOG.md) lists every change.
 
 ## Documentation
 
@@ -41,10 +41,27 @@ The full documentation is at <https://mazzalab.github.io/pyntacle/>.
 
 ## Installation
 
-Pyntacle runs on Linux and macOS. The [conda](https://docs.conda.io/en/latest/miniconda.html)
-environment provides Python and the dependencies; `pip` then compiles the
-extensions with the system's C compiler (gcc on Linux, the Xcode Command Line
-Tools on macOS: `xcode-select --install`).
+Pyntacle runs on Linux and macOS. `pip` compiles its extensions with the
+system's C compiler: gcc on Linux, the Xcode Command Line Tools on macOS
+(`xcode-select --install`).
+
+### From PyPI
+
+```bash
+pip install pyntacle            # or "pyntacle[omics]" for the omics command
+pyntacle --help
+```
+
+igraph draws the network figures with the cairo library of the system,
+through cairocffi, which pip installs with Pyntacle. Most Linux systems have
+cairo (`libcairo2`); on macOS run `brew install cairo`. Without cairo the
+figures are drawn with matplotlib. On macOS, `brew install libomp` before
+installing lets the compiled searches run on several threads (`-np`).
+
+### From the repository, with conda
+
+The [conda](https://docs.conda.io/en/latest/miniconda.html) environment
+provides Python and every dependency, pycairo included.
 
 ```bash
 git clone https://github.com/mazzalab/pyntacle.git
@@ -78,7 +95,7 @@ pyntacle keyplayer kp-finder -t edgelist -w -wt signed -i nets/relabund_tumor.ts
 Every analysis writes a TSV report and, unless `--no-plot` is given, a figure
 and an interactive HTML report.
 
-[examples/README.md](examples/README.md) has a command for every analysis.
+[examples/README.md](https://github.com/mazzalab/pyntacle/blob/master/examples/README.md) has a command for every analysis.
 
 ## Documentation
 
@@ -110,8 +127,8 @@ If you use Pyntacle, please cite:
 > for large-scale network biology analysis. *GigaScience* 2020;9(10):giaa115.
 > [doi:10.1093/gigascience/giaa115](https://doi.org/10.1093/gigascience/giaa115)
 
-The citation of this release is in [CITATION.cff](CITATION.cff).
+The citation of this release is in [CITATION.cff](https://github.com/mazzalab/pyntacle/blob/master/CITATION.cff).
 
 ## License
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE).
+GNU General Public License v3.0 — see [LICENSE](https://github.com/mazzalab/pyntacle/blob/master/LICENSE).

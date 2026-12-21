@@ -4,7 +4,81 @@ import pandas as pd
 import numpy as np
 import os
 import math
+from functools import lru_cache
+from matplotlib.collections import LineCollection
+from matplotlib.figure import Figure
+from matplotlib.patches import FancyArrowPatch
 from pyntacle.utility import *
+
+
+@lru_cache(maxsize=1)
+def cairo_available():
+    """True when igraph can draw with cairo, i.e. pycairo or cairocffi imports.
+
+    Same lookup as igraph's own (``igraph.drawing.cairo.utils.find_cairo``).
+    A pip install has cairocffi, which raises OSError on import when the
+    system has no cairo library; the conda environment has pycairo.
+    """
+    for module in ("cairo", "cairocffi"):
+        try:
+            __import__(module)
+            return True
+        except (ImportError, OSError):
+            # cairocffi raises OSError when it is installed but libcairo is not
+            pass
+    return False
+
+
+def draw_network(graph, path, **style):
+    """Draw ``graph`` to ``path`` and return ``path``.
+
+    With cairo the drawing is igraph's, and ``style`` goes to ``ig.plot``
+    unchanged. Without cairo a matplotlib drawing with the same defaults is
+    written instead of failing. ``style`` takes the igraph keywords the
+    commands use: bbox, opacity, vertex_color, vertex_size, vertex_label,
+    vertex_label_size and edge_width.
+    """
+    if cairo_available():
+        ig.plot(graph, target=path, **style)
+    else:
+        _draw_network_matplotlib(graph, path, **style)
+    return path
+
+
+def _draw_network_matplotlib(graph, path, bbox=(600, 600), opacity=1.0, vertex_color="red", vertex_size=20,
+                             vertex_label=None, vertex_label_size=14, edge_width=1):
+    """Matplotlib version of igraph's default cairo drawing.
+
+    Defaults are igraph's: automatic layout, #444 edges, red vertices with a
+    black frame, labels from ``vertex_label`` or else the ``label`` attribute.
+    The figure is ``bbox`` / 100 inches at 100 dpi, so igraph's pixel sizes
+    become points times 0.72. Loops are not drawn.
+    """
+    px = 0.72
+    # a Figure outside pyplot: no backend, no window, nothing left open
+    fig = Figure(figsize=(bbox[0] / 100, bbox[1] / 100), dpi=100)
+    ax = fig.subplots()
+    coords = np.array(graph.layout("auto").coords, dtype=float).reshape(-1, 2)
+    edges = [(s, t) for s, t in graph.get_edgelist() if s != t]
+    if graph.is_directed():
+        for s, t in edges:
+            ax.add_patch(FancyArrowPatch(tuple(coords[s]), tuple(coords[t]), arrowstyle="-|>",
+                                         mutation_scale=10, shrinkA=0, shrinkB=vertex_size * px / 2,
+                                         color="#444", linewidth=edge_width * px, alpha=opacity, zorder=1))
+    elif edges:
+        ax.add_collection(LineCollection([(coords[s], coords[t]) for s, t in edges], colors="#444",
+                                         linewidths=edge_width * px, alpha=opacity, zorder=1))
+    ax.scatter(coords[:, 0], coords[:, 1], s=(vertex_size * px) ** 2, c=vertex_color,
+               edgecolors="black", linewidths=px, alpha=opacity, zorder=2)
+    if vertex_label is None and "label" in graph.vs.attributes():
+        vertex_label = graph.vs["label"]
+    for (x, y), label in zip(coords, vertex_label or []):
+        if label is not None:
+            ax.text(x, y, str(label), ha="center", va="center", fontsize=vertex_label_size * px,
+                    alpha=opacity, zorder=3)
+    ax.margins(0.05)
+    ax.set_axis_off()
+    fig.savefig(path)
 
 
 def _component_block(sps, members):

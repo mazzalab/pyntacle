@@ -122,7 +122,12 @@ setup(
         "pandas>=1.5",
         "igraph>=0.10",
         "matplotlib>=3.5",
-        "pycairo>=1.20",
+        # igraph draws the network figures with cairo. PyPI has pycairo wheels
+        # only for Windows, so elsewhere pip would have to compile it against
+        # the cairo headers; cairocffi installs everywhere and loads the cairo
+        # library of the system. Without that library the figures are drawn
+        # with matplotlib (GraphTacle.draw_network)
+        "cairocffi>=1.2",
         "pygraphviz>=1.9",
         "plotly>=5.0",
         "colorama>=0.4",

@@ -70,7 +70,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          conda install -y setuptools "cython>=3.0" python-igraph numpy pandas matplotlib pycairo \
+          conda install -y setuptools "cython>=3.0" python-igraph numpy pandas matplotlib pycairo cairocffi \
             pygraphviz plotly colorama scipy "scikit-learn<1.8" statsmodels pytest psutil
           if [ "$RUNNER_OS" = "macOS" ]; then conda install -y llvm-openmp; fi
 
@@ -81,6 +81,66 @@ jobs:
 
       - name: Test suite
         run: python -m pytest tests -q
+
+  # what `pip install pyntacle` does from PyPI: the sdist in a plain virtual
+  # environment, no conda. Figures are drawn with cairo through cairocffi and
+  # the system's libcairo, then with the matplotlib fallback once cairocffi
+  # is removed
+  pip-sdist:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cairo library of the system
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get install -y libcairo2; else brew install cairo; fi
+
+      - name: Build the sdist
+        run: |
+          python -m pip install build
+          python -m build --sdist
+
+      - name: Install it in a clean virtual environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install dist/pyntacle-*.tar.gz
+
+      - name: Run the commands, figures drawn with cairo
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          python -c "from pyntacle.GraphTacle import cairo_available; assert cairo_available()"
+          NET="$GITHUB_WORKSPACE/examples/figure_8.egl"
+          cd "$RUNNER_TEMP"
+          pyntacle --version
+          pyntacle local -t edgelist -i "$NET" -o out/local
+          pyntacle global -t edgelist -i "$NET" -o out/global
+          pyntacle communities fastgreedy -t edgelist -i "$NET" -o out/communities
+          pyntacle mesoscale -t edgelist -i "$NET" -k 2 -o out/mesoscale
+          pyntacle keyplayer kp-finder -t edgelist -i "$NET" -k 2 -oper all -a greedy --seed 1 -o out/kp
+          pyntacle groupcentrality gc-finder -t edgelist -i "$NET" -k 2 -oper all -a greedy --seed 1 -o out/gc
+          pyntacle set intersection -t edgelist -i "$NET" -i2 "$NET" -o out/set
+          ls out/*/*.svg
+
+      - name: Without cairo, figures drawn with matplotlib
+        run: |
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          pip uninstall -y cairocffi
+          python -c "from pyntacle.GraphTacle import cairo_available; assert not cairo_available()"
+          NET="$GITHUB_WORKSPACE/examples/figure_8.egl"
+          cd "$RUNNER_TEMP"
+          pyntacle local -t edgelist -i "$NET" -o out_mpl/local
+          pyntacle communities fastgreedy -t edgelist -i "$NET" -o out_mpl/communities
+          pyntacle mesoscale -t edgelist -i "$NET" -k 2 -o out_mpl/mesoscale
+          pyntacle set intersection -t edgelist -i "$NET" -i2 "$NET" -o out_mpl/set
+          ls out_mpl/*/*.svg
 
   docs:
     runs-on: ubuntu-latest
