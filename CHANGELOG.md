@@ -5,11 +5,12 @@
 - `pip install pyntacle` works without the cairo headers. PyPI ships pycairo
   only for Windows, so elsewhere pip had to compile it and failed without
   `libcairo2-dev`. The pip dependency is now cairocffi, which installs
-  everywhere and draws with the cairo library of the system. Where that
-  library is missing, the network figures are drawn with matplotlib instead of
-  stopping with `Plotting not available; please install pycairo or cairocffi`.
-  The conda environment keeps pycairo. Results are unchanged, and so are the
-  figures wherever cairo is present.
+  everywhere and draws with the cairo library of the system, Homebrew's and
+  MacPorts' included on macOS. Where that library is missing, the network
+  figures are drawn with matplotlib instead of stopping with
+  `Plotting not available; please install pycairo or cairocffi`. The conda
+  environment keeps pycairo. Results are unchanged, and so are the figures
+  wherever cairo is present.
 - The README on PyPI shows the workflow figure, and its links work.
 
 ## 2.0.0

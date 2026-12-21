@@ -13,12 +13,23 @@ from pyntacle.utility import *
 
 @lru_cache(maxsize=1)
 def cairo_available():
-    """True when igraph can draw with cairo, i.e. pycairo or cairocffi imports.
+    """True when igraph can draw with cairo.
 
-    Same lookup as igraph's own (``igraph.drawing.cairo.utils.find_cairo``).
-    A pip install has cairocffi, which raises OSError on import when the
-    system has no cairo library; the conda environment has pycairo.
+    igraph binds pycairo or cairocffi once, when its cairo drawing modules are
+    imported, and otherwise keeps a placeholder that raises "Plotting not
+    available" on any use. The answer comes from those bindings, so it matches
+    what ``ig.plot`` will do even if a cairo module became importable later
+    (pyntacle._cairo). A pip install has cairocffi, which raises OSError on
+    import when the system has no cairo library; conda has pycairo.
     """
+    try:
+        from igraph.drawing.cairo import edge, graph, plot
+        bindings = [module.cairo for module in (edge, graph, plot)]
+    except (ImportError, AttributeError):
+        bindings = None
+    if bindings is not None:
+        return all(hasattr(binding, "SVGSurface") for binding in bindings)
+    # another igraph layout: igraph's own lookup (igraph.drawing.cairo.utils.find_cairo)
     for module in ("cairo", "cairocffi"):
         try:
             __import__(module)
